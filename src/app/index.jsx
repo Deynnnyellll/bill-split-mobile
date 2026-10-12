@@ -11,6 +11,7 @@ import { PokemonColors, TYPE_BADGES } from '@/constants/app-theme';
 import { Sounds } from '@/constants/sounds';
 import { AppContext } from '@/context/context';
 import { useSoundEffect } from '@/hooks/use-sound-effect';
+import { getPet } from '@/utils/save-pet';
 import { useContext, useEffect, useState } from 'react';
 
 export default function HomeScreen() {
@@ -25,7 +26,7 @@ export default function HomeScreen() {
     setItemFunders,
     splitCompleted,
     setSplitCompleted,
-    pet
+    setPet,
   } = useContext(AppContext);
   const playTap = useSoundEffect(Sounds.tap);
   const [isCompleteModal, setIsCompleteModal] = useState(false);
@@ -58,7 +59,15 @@ export default function HomeScreen() {
   };
 
   useEffect(() => {
-    console.log(pet);
+    const loadSavedPet = async () => {
+      const savedPet = await getPet();
+
+      if(savedPet) {
+        setPet(savedPet);
+      }
+    }
+
+    loadSavedPet();
   }, [])
 
   return (

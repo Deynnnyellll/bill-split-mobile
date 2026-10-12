@@ -6,17 +6,6 @@ export const SPRITES = {
       require('@/assets/images/pets/capybara/2.png'),
       require('@/assets/images/pets/capybara/3.png')
     ],
-  },
-  screw: {
-    idle: [require('@/assets/images/pets/screw/1.png')],
-    great: [
-      require('@/assets/images/pets/screw/1.png'),,
-      require('@/assets/images/pets/screw/2.png'),
-      require('@/assets/images/pets/screw/3.png'),
-      require('@/assets/images/pets/screw/1.png'),
-      require('@/assets/images/pets/screw/2.png'),
-      require('@/assets/images/pets/screw/3.png')
-    ]
   }
 };
 

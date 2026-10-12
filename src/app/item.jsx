@@ -5,6 +5,7 @@ import { useContext, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import BuddySprite from '@/components/buddy-sprite';
 import ScreenFooter from '@/components/screen-footer';
 import ScreenHeader from '@/components/screen-header';
 import { PokemonColors } from '@/constants/app-theme';
@@ -21,11 +22,13 @@ export default function ItemScreen() {
   const [category, setCategory] = useState('');
   const [price, setPrice] = useState('');
   const [isModal, setIsModal] = useState(false);
+  const [isMissingInputModal, setIsMissingInputModal] = useState(false);
+  const [isDone, setIsDone] = useState(false);
   const [isDuplicateModal, setIsDuplicateModal] = useState(false);
   const playTap = useSoundEffect(Sounds.tap);
   const playConfirm = useSoundEffect(Sounds.confirm);
 
-  const { members, items, setItems, total, setTotal } = useContext(AppContext);
+  const { members, items, setItems, total, setTotal, pet } = useContext(AppContext);
 
   const DIALOG_TEXT = "Add every line on the bill. Prices get split next.";
   const TYPE_SPEED_MS = 30;
@@ -34,11 +37,7 @@ export default function ItemScreen() {
 
   const addItem = () => {
     const trimmedName = itemName.trim();
-    if (!trimmedName) return;
-
-
     const parsedPrice = parseFloat(price);
-    if (!price.trim() || Number.isNaN(parsedPrice) || parsedPrice <= 0) return;
 
     const trimmedCategory = category.trim();
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -49,20 +48,27 @@ export default function ItemScreen() {
       item.price === parsedPrice
     );
 
+    // guard to prevent missing input
+    if(!price.trim() || Number.isNaN(parsedPrice) || parsedPrice <= 0 || !trimmedName || !trimmedCategory) {
+      console.log("Missing input")
+      setIsMissingInputModal(true);
+
+      return;
+    }
+
     // guard to prevent duplicate items
     if(isDuplicate) {
       setIsDuplicateModal(true);
       playConfirm();
       return;
     }
-
-    // guard to prevent skipping inputs
     
 
     setItems((prev) => [
       ...prev,
       { id, name: trimmedName, price: parsedPrice, category: trimmedCategory },
     ]);
+
     setItemName('');
     setPrice('');
     playTap();
@@ -72,6 +78,20 @@ export default function ItemScreen() {
     setItems((prev) => prev.filter((item) => item.id !== id));
     playTap();
   };
+
+  const handleDone = () => {
+    if(items.length === 0) {
+      setIsModal(prev => !prev)
+    }
+    else {
+      setIsDone(true);
+
+      setTimeout(() => {
+        saveDraft({ members, items, total, assignments: {}, itemFunders: {}, step: 2, route: '/assign' });
+        router.push('/assign');
+      }, 1000)
+    }      
+  }
 
   useEffect(() => {
     setTotal(items.reduce((sum, item) => sum + item.price, 0));
@@ -168,16 +188,23 @@ export default function ItemScreen() {
 
         <ScreenFooter
           nextLabel="Next"
-          onNext={items.length === 0 ? () => setIsModal(prev => !prev) : () => {
-            saveDraft({ members, items, total, assignments: {}, itemFunders: {}, step: 2, route: '/assign' });
-            router.push('/assign');
-          }}
+          onNext={handleDone}
           onBack={() => router.push("/party")}
         />
       </View>
 
+      {
+        isDone && 
+        <BuddySprite
+          pet={pet}
+          anim={"great"}
+          style={{ position: 'absolute', right: 16, bottom: "12%" }}
+        /> 
+      }
+
       <Modal text={"Your Bag is empty! Please enter some items."} isModal={isModal} metal={false} closeModal={() => setIsModal(prev => !prev)} />
       <Modal text={"Item already recorded in the dex!"} isModal={isDuplicateModal} metal={false} closeModal={() => setIsDuplicateModal(prev => !prev)} />
+      <Modal text={"You've missed a field, trainer!"} isModal={isMissingInputModal} metal={false} closeModal={() => setIsMissingInputModal(prev => !prev)} />
     </SafeAreaView>
   );
 }

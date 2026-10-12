@@ -5,6 +5,7 @@ import { useContext, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import BuddySprite from '@/components/buddy-sprite';
 import ScreenFooter from '@/components/screen-footer';
 import ScreenHeader from '@/components/screen-header';
 import { PokemonColors } from '@/constants/app-theme';
@@ -17,9 +18,10 @@ import Modal from '@/components/modal';
 export default function ItemScreen() {
   const router = useRouter();
 
-  const { members, setMembers, items, total, itemFunders, setItemFunders } = useContext(AppContext);
+  const { members, setMembers, items, total, itemFunders, setItemFunders, pet } = useContext(AppContext);
   const [isFunder, setIsFunder] = useState(null);
   const [isModal, setIsModal] = useState(false);
+  const [isDone, setIsDone] = useState(false);
   const [modalText, setModalText] = useState('Please select an option');
   const [fundingPhase, setFundingPhase] = useState('pick-funders'); // 'pick-funders' | 'claim-items'
   const [activeFunderIndex, setActiveFunderIndex] = useState(0);
@@ -111,8 +113,13 @@ export default function ItemScreen() {
     }
 
     if (isFunder === false) {
-      saveDraft({ members, items, total, assignments: {}, itemFunders: {}, step: 3, route: '/split' });
-      router.push('/split');
+      setIsDone(true)
+
+      setTimeout(() => {
+        saveDraft({ members, items, total, assignments: {}, itemFunders: {}, step: 3, route: '/split' });
+        router.push('/split');
+      }, 1000)
+
       return;
     }
 
@@ -125,8 +132,13 @@ export default function ItemScreen() {
       if (selectedFunders.length === 1) {
         const funded = Object.fromEntries(items.map((item) => [item.id, selectedFunders[0].id]));
         setItemFunders(funded);
-        saveDraft({ members, items, total, assignments: {}, itemFunders: funded, step: 3, route: '/split' });
-        router.push('/split');
+        setIsDone(true)
+
+        setTimeout(() => {
+          saveDraft({ members, items, total, assignments: {}, itemFunders: funded, step: 3, route: '/split' });
+          router.push('/split');
+        }, 1000)
+
         return;
       }
 
@@ -148,8 +160,12 @@ export default function ItemScreen() {
       return;
     }
 
-    saveDraft({ members, items, total, assignments: {}, itemFunders, step: 3, route: '/split' });
-    router.push('/split');
+    setIsDone(true);
+
+    setTimeout(() => {
+      saveDraft({ members, items, total, assignments: {}, itemFunders, step: 3, route: '/split' });
+      router.push('/split');
+    }, 1000);
   };
 
   const nextLabel =
@@ -316,6 +332,15 @@ export default function ItemScreen() {
       </View>
 
       <Modal text={modalText} isModal={isModal} metal={false} closeModal={() => setIsModal(prev => !prev)} />
+
+      {
+          isDone && 
+          <BuddySprite
+            pet={pet}
+            anim={"great"}
+            style={{ position: 'absolute', right: 16, bottom: "12%" }}
+          /> 
+        }
     </SafeAreaView>
   );
 }

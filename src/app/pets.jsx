@@ -20,6 +20,7 @@ import Panda from "@/assets/images/pets/panda.png";
 import Screw from "@/assets/images/pets/screw.png";
 import Wolf from "@/assets/images/pets/wolf.png";
 import { SPRITES } from '@/constants/sprites';
+import { savePet } from '@/utils/save-pet';
 
 
 export default function PetScreen() {
@@ -33,7 +34,6 @@ export default function PetScreen() {
   ];
   const {
     setPet,
-    pet
   } = useContext(AppContext);
 
   const [isPet, setIsPet] = useState({bool: false, value: null});
@@ -46,8 +46,13 @@ export default function PetScreen() {
   const handleChoosePet = (selectedPet) => {
     setPet(selectedPet);
     setIsPet({...isPet, bool: true, value: selectedPet});
+    handleSavingPet(selectedPet);
     
     playTap();
+  }
+
+  const handleSavingPet = async (selectedPet) => {
+    await savePet(selectedPet);
   }
 
   return (

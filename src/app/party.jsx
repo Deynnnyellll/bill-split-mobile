@@ -61,20 +61,17 @@ export default function PartyScreen() {
   };
 
   const handleDone = () => {
+    if(members.length <= 1) {
+      setIsModal(prev => !prev)
+    }
+    else {
+      setIsDone(true);
 
-    setTimeout(() => {
-      if(members.length <= 1) {
-        setIsModal(prev => !prev)
-      }
-      else {
-        setIsDone(true);
-
-        setTimeout(() => {
-          saveDraft({ members, items: [], total: 0, assignments: {}, itemFunders: {}, step: 1, route: '/item' });
-          router.push('/item');
-        }, 1000)
-      }
-    }, 500);
+      setTimeout(() => {
+        saveDraft({ members, items: [], total: 0, assignments: {}, itemFunders: {}, step: 1, route: '/item' });
+        router.push('/item');
+      }, 1000)
+    }
   }
 
   return (

@@ -14,6 +14,7 @@ import {
 import Panda from "@/assets/images/pets/panda.png";
 import { PokemonColors } from '@/constants/app-theme';
 import { Sounds } from '@/constants/sounds';
+import { getFrames } from '@/constants/sprites';
 import { useSoundEffect } from '@/hooks/use-sound-effect';
 
 export default function Modal(props) {
@@ -23,6 +24,7 @@ export default function Modal(props) {
   const swingAnim = useRef(new Animated.Value(0)).current;   // pendulum tilt, in degrees
   const [groupHeight, setGroupHeight] = useState(0);
   const { pet } = useContext(AppContext);
+  const petSrc = getFrames(pet, "idle");
 
   useEffect(() => {
     if (!props.isModal) return;
@@ -87,7 +89,7 @@ export default function Modal(props) {
               ]}
             >
               <View style={styles.illustrationWrap} pointerEvents="none">
-                <Image source={pet ? pet : Panda} style={{width: 120, height: 120}} />
+                <Image source={petSrc[0] ? petSrc[0] : Panda} style={{width: 120, height: 120}} />
               </View>
 
               <View style={styles.tag}>

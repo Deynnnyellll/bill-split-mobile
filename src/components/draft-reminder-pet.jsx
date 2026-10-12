@@ -13,6 +13,7 @@ export default function DraftReminderPet({ onResume }) {
   const [draft, setDraft] = useState(null);
   const [visible, setVisible] = useState(true);
   const { pet } = useContext(AppContext);
+  console.log("saved pet [reminder]: ", pet)
   const petSrc = getFrames(pet, "idle");
 
   useEffect(() => {
