@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import ScreenFooter from '@/components/screen-footer';
 import ScreenHeader from '@/components/screen-header';
 
+import BuddySprite from '@/components/buddy-sprite';
 import Modal from '@/components/modal';
 import { PokemonColors } from '@/constants/app-theme';
 import { Sounds } from '@/constants/sounds';
@@ -23,7 +24,8 @@ const MEMBER_TYPES = [
 export default function PartyScreen() {
   const router = useRouter();
   const [name, setName] = useState('');
-  const { members, setMembers } = useContext(AppContext);
+  const [isDone, setIsDone] = useState(false);
+  const { members, setMembers, pet } = useContext(AppContext);
   const [isModal, setIsModal] = useState(false);
   const [isDuplicateModal, setIsDuplicateModal] = useState(false);
   const playTap = useSoundEffect(Sounds.tap);
@@ -57,6 +59,23 @@ export default function PartyScreen() {
     setMembers((prev) => prev.filter((member) => member.id !== id));
     playTap();
   };
+
+  const handleDone = () => {
+
+    setTimeout(() => {
+      if(members.length <= 1) {
+        setIsModal(prev => !prev)
+      }
+      else {
+        setIsDone(true);
+
+        setTimeout(() => {
+          saveDraft({ members, items: [], total: 0, assignments: {}, itemFunders: {}, step: 1, route: '/item' });
+          router.push('/item');
+        }, 1000)
+      }
+    }, 500);
+  }
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -127,16 +146,22 @@ export default function PartyScreen() {
 
         <ScreenFooter
           nextLabel="Next"
-          onNext={members.length <= 1 ? () => setIsModal(prev => !prev) : () => {
-            saveDraft({ members, items: [], total: 0, assignments: {}, itemFunders: {}, step: 1, route: '/item' });
-            router.push('/item');
-          }}
+          onNext={handleDone}
           onBack={() => router.push("./")}
         />
 
         <Modal text={"Please register two or more Trainers to continue!"} isModal={isModal} metal={false} closeModal={() => setIsModal(prev => !prev)} />
           <Modal text={"Name already exists in the dex. Please rename to avoid a split conflict!"} isModal={isDuplicateModal} metal={false} closeModal={() => setIsDuplicateModal(prev => !prev)} />
       </View>
+
+      {
+        isDone && 
+        <BuddySprite
+          pet={pet}
+          anim={"great"}
+          style={{ position: 'absolute', right: 16, bottom: "12%" }}
+        /> 
+      }
     </SafeAreaView>
   );
 }

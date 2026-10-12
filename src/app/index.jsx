@@ -25,6 +25,7 @@ export default function HomeScreen() {
     setItemFunders,
     splitCompleted,
     setSplitCompleted,
+    pet
   } = useContext(AppContext);
   const playTap = useSoundEffect(Sounds.tap);
   const [isCompleteModal, setIsCompleteModal] = useState(false);
@@ -55,6 +56,10 @@ export default function HomeScreen() {
     setItemFunders(draft.itemFunders ?? {});
     router.push(draft.route);
   };
+
+  useEffect(() => {
+    console.log(pet);
+  }, [])
 
   return (
     <SafeAreaView style={styles.safeArea}>

@@ -7,11 +7,13 @@ import { PokemonColors, PokemonTypography } from '@/constants/app-theme';
 import { clearDraft, getDraft } from '@/utils/split-draft';
 
 import Panda from "@/assets/images/pets/panda.png";
+import { getFrames } from '@/constants/sprites';
 
 export default function DraftReminderPet({ onResume }) {
   const [draft, setDraft] = useState(null);
   const [visible, setVisible] = useState(true);
   const { pet } = useContext(AppContext);
+  const petSrc = getFrames(pet, "idle");
 
   useEffect(() => {
     let cancelled = false;
@@ -52,7 +54,7 @@ export default function DraftReminderPet({ onResume }) {
         </View>
 
         <View style={styles.petSlot}>
-            <Image style={styles.pet} source={pet ? pet : Panda} />
+            <Image style={styles.pet} source={petSrc[0] ? petSrc[0] : Panda} />
         </View>
       </Animated.View>
       }

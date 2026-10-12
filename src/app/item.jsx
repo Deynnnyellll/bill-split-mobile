@@ -56,12 +56,14 @@ export default function ItemScreen() {
       return;
     }
 
+    // guard to prevent skipping inputs
+    
+
     setItems((prev) => [
       ...prev,
       { id, name: trimmedName, price: parsedPrice, category: trimmedCategory },
     ]);
     setItemName('');
-    setCategory('');
     setPrice('');
     playTap();
   };
@@ -366,5 +368,5 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.8,
-  },
+  }
 });

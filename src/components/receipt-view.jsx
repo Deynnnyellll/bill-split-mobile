@@ -203,7 +203,7 @@ export default function ReceiptView({ items, members, total, assignments, itemFu
                 : 'WHO OWES WHOM'}
           </Text>
 
-          { hasAssignedItems && <Text style={styles.instruction}>Choose a Trainer's name to view their detailed split</Text>}
+          { hasAssignedItems && <Text style={styles.instruction}>Choose a Trainer's name to view the detailed split</Text>}
 
           {summaryMembers.map((member) => {
             const memberDebts = debts[member.id] ?? {};

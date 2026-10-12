@@ -19,6 +19,7 @@ import Owl from "@/assets/images/pets/owl.png";
 import Panda from "@/assets/images/pets/panda.png";
 import Screw from "@/assets/images/pets/screw.png";
 import Wolf from "@/assets/images/pets/wolf.png";
+import { SPRITES } from '@/constants/sprites';
 
 
 export default function PetScreen() {
@@ -31,19 +32,20 @@ export default function PetScreen() {
     { src:Moon, value: "moon" },
   ];
   const {
-    setPet
+    setPet,
+    pet
   } = useContext(AppContext);
 
   const [isPet, setIsPet] = useState({bool: false, value: null});
-  const playTap = useSoundEffect(Sounds.tap);
+  const playTap = useSoundEffect(Sounds.confirm);
   const router = useRouter();
 
   // call the custom hook
   const typedDialogText = useTyper(DIALOG_TEXT, TYPE_SPEED_MS);
 
-  const handleChoosePet = (pet) => {
-    setPet(pet.src);
-    setIsPet({...pet, bool: true, value: pet.value});
+  const handleChoosePet = (selectedPet) => {
+    setPet(selectedPet);
+    setIsPet({...isPet, bool: true, value: selectedPet});
     
     playTap();
   }
@@ -67,12 +69,18 @@ export default function PetScreen() {
         <ScrollView style={styles.content}>
           <View style={styles.petContainer}>
             {
-              pets.map((pet, index) => (
-                <Pressable style={({ pressed }) => [styles.petCol, pressed && styles.pressed]} key={index} onPress={() => handleChoosePet(pet)}>
-                  <Image style={styles.pet} source={pet.src} />
-                  <Text style={styles.petName}>{pet.value.toUpperCase()}</Text>
-                </Pressable>
-              ))
+              Object.entries(SPRITES).map(([petName, petData]) => {
+                const idleFrame = petData.idle?.[0];
+
+                if(!idleFrame) return null
+
+                return (
+                  <Pressable style={({ pressed }) => [styles.petCol, pressed && styles.pressed]} key={petName} onPress={() => handleChoosePet(petName)}>
+                    <Image style={styles.pet} source={idleFrame} />
+                    <Text style={styles.petName}>{petName.toUpperCase()}</Text>
+                  </Pressable>
+                )
+              })
             }
           </View>
 
@@ -147,7 +155,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "flex-start",
     gap: 8
   },  
   petCol: {
@@ -156,11 +163,13 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: "rgba(0, 0, 0, 0.2)",
     padding: 2,
-    borderRadius: 10
+    borderRadius: 10,
+    flexGrow: 0,
+    flexBasis: "31%"
   },
   pet: {
-    width: 100,
-    height: 100,
+    width: 90,
+    height: 90,
   },
   petName: {
     fontSize: 14,
