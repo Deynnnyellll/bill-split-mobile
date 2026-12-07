@@ -1,3 +1,4 @@
+import { EditIcon } from '@/components/ui/edit';
 import { PokemonColors } from '@/constants/app-theme';
 import { Sounds } from '@/constants/sounds';
 import { AppContext } from '@/context/context';
@@ -9,12 +10,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ReceiptView from '@/components/receipt-view';
 import { useSoundEffect } from '@/hooks/use-sound-effect';
+import { notify } from '@/utils/notify';
+
 
 export default function HistoryRecordScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(null);
   const playTap = useSoundEffect(Sounds.tap);
   const { setMembers, setItems, setAssignments } = useContext(AppContext);
   const [confirmEdit, setConfirmEdit] = useState(false);
@@ -53,6 +57,55 @@ export default function HistoryRecordScreen() {
     router.push("party");
     playTap();
   }
+
+  const handleDownload = async () => {
+    if (busy) return;
+    setBusy('download');
+    const fileName = `receipt-${Date.now()}.png`;
+
+    try {
+      if (Platform.OS === 'web') {
+        const html2canvas = (await import('html2canvas')).default;
+        const node = document.getElementById('receipt-capture');
+        const canvas = await html2canvas(node, { backgroundColor: null, scale: 2 });
+        const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+        const file = new File([blob], fileName, { type: 'image/png' });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: 'Bill receipt' });
+        } else {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+        return;
+      }
+
+      const MediaLibrary = await import('expo-media-library');
+      const { captureRef } = await import('react-native-view-shot');
+
+      const { status } = await MediaLibrary.requestPermissionsAsync(true);
+      if (status !== 'granted') {
+        notify('Permission needed', 'Allow photo access to save the receipt.');
+        return;
+      }
+      const uri = await captureRef(receiptRef, { format: 'png', quality: 1, result: 'tmpfile' });
+      await MediaLibrary.saveToLibraryAsync(uri);
+      notify('Receipt saved', 'You can find it in your Photos.');
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        console.error(err);
+        notify('Could not save receipt', 'Try again in a moment.');
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -104,16 +157,17 @@ export default function HistoryRecordScreen() {
                 total={record.total}
                 assignments={record.assignments}
                 itemFunders={record.itemFunders}
+                handleDownload={handleDownload}
               />
 
               <Pressable style={styles.editContainer} onPress={() => setConfirmEdit(true)}>
-                <Text style={styles.editText}>✍︎</Text>
+                <EditIcon width={20} height={20} />
               </Pressable>
             </ScrollView>
 
             <Pressable
               onPress={() => {
-                router.back();
+                router.push("/history");
                 playTap();
               }}
               style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
@@ -240,9 +294,6 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   editContainer: {
-    backgroundColor: PokemonColors.cream,
-    borderWidth: 1,
-    borderColor: PokemonColors.border,
     width: 25,
     height: 25,
     borderRadius: 6,
@@ -251,11 +302,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: "5%",
     right: "9%",
-  },
-  editText: {
-    fontSize: 20,
-    color: "#000000",
-    fontWeight: 500,
   },
   confirmOverlay: {
     ...StyleSheet.absoluteFillObject,

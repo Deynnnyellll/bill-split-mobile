@@ -4,6 +4,7 @@ import { useSoundEffect } from '@/hooks/use-sound-effect';
 import { encodeReceipt } from '@/utils/share-code';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Easing, Modal, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import ArrowRight from './ui/arrow-right';
 
 import QRCode from 'react-native-qrcode-svg';
 
@@ -116,9 +117,7 @@ export default function ReceiptView({ items, members, total, assignments, itemFu
     return map;
   }, [debts, funders]);
 
-  const summaryMembers = funders.length > 0
-    ? members.filter((m) => !funders.some((f) => f.id === m.id))
-    : members;
+  const summaryMembers = members;
 
   const sharePayload = useMemo(
   () => encodeReceipt({ items, members, total, assignments, itemFunders }),
@@ -216,6 +215,9 @@ export default function ReceiptView({ items, members, total, assignments, itemFu
                 <View style={styles.summaryTextRow}>
                   <Text style={styles.summaryName}>{member.name}</Text>
                   <Text style={styles.summaryAmount}>₱{owed}</Text>
+                  <View style={styles.arrowRight}>
+                      <ArrowRight width={14} height={14} strokeColor={PokemonColors.yellow} />
+                  </View>
                 </View>
                 {funders.length > 1 && Object.keys(memberDebts).length > 0 && (
                   <View style={{ gap: 2 }}>
@@ -245,10 +247,10 @@ export default function ReceiptView({ items, members, total, assignments, itemFu
           })}
 
           {funders.map((f) => (
-            <Pressable onPress={() => handleAssignedItems(f.id)} key={f.id} style={styles.totalOwedRow}>
+            <View key={f.id} style={styles.totalOwedRow}>
               <Text style={styles.totalOwedLabel}>Total owed to {f.name}</Text>
               <Text style={styles.totalOwedAmount}>₱{totalOwedByFunder[f.id] ?? 0}</Text>
-            </Pressable>
+            </View>
           ))}
         </View>
         
@@ -327,7 +329,6 @@ export default function ReceiptView({ items, members, total, assignments, itemFu
               <View style={styles.shareNotchRight} />
               <QRCode value={shareQr} size={180} backgroundColor={PokemonColors.screenBackground} />
               <Text style={styles.shareLabel}>Scan the QR Code</Text>
-              {/* <Text style={styles.shareHint}>select "Import Thru QR"</Text> */}
             </View>
 
             <Pressable
@@ -576,5 +577,9 @@ const styles = StyleSheet.create({
     opacity: 0.7,
     marginTop: -12,
     fontSize: 12
+  },
+  arrowRight: {
+    marginLeft: -125,
+    marginTop: 2
   }
 });

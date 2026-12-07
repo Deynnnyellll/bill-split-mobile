@@ -126,11 +126,11 @@ export default function HomeScreen() {
         </View>
 
         <ScreenFooter
-          showBack={true}
+          showBack={false}
           nextLabel="Start the split"
-          backLabel='Pets'
+          // backLabel='Pets'
           onNext={() => router.push('/party')}
-          onBack={() => router.push("pets")}
+          // onBack={() => router.push("pets")}
         />
       </View>
 

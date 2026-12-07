@@ -161,7 +161,7 @@ export default function HistoryDetailScreen() {
 
               <Pressable
                 onPress={() => {
-                  router.back();
+                  router.push("./");
                   playTap();
                 }}
                 hitSlop={10}

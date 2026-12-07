@@ -49,7 +49,7 @@ export default function ItemScreen() {
     );
 
     // guard to prevent missing input
-    if(!price.trim() || Number.isNaN(parsedPrice) || parsedPrice <= 0 || !trimmedName || !trimmedCategory) {
+    if(!price.trim() || Number.isNaN(parsedPrice) || parsedPrice <= 0 || !trimmedName) {
       console.log("Missing input")
       setIsMissingInputModal(true);
 
@@ -66,7 +66,7 @@ export default function ItemScreen() {
 
     setItems((prev) => [
       ...prev,
-      { id, name: trimmedName, price: parsedPrice, category: trimmedCategory },
+      { id, name: trimmedName, price: parsedPrice, category: trimmedCategory ?? "No category" },
     ]);
 
     setItemName('');
@@ -119,7 +119,7 @@ export default function ItemScreen() {
                 style={styles.inputCategory}
                 value={category}
                 onChangeText={setCategory}
-                placeholder="Category (e.g. Jollibee)"
+                placeholder="Category (Optional)"
                 placeholderTextColor="#9A9EA8"
                 returnKeyType="next"
               />
