@@ -11,7 +11,7 @@ export default function ArrowRight(props) {
         width={props.width ?? 15}
         height={props.height ?? 15}
     >
-        <Path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+        <Path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
     </Svg>
     )
 }

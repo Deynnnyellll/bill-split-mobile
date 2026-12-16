@@ -68,6 +68,13 @@
         {
           "savePhotosPermission": "Allow Bill Splitter to save receipts to your Photos."
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Bill Splitter to scan receipt QR codes.",
+          "barcodeScannerEnabled": true
+        }
       ]
     ],
     "experiments": {

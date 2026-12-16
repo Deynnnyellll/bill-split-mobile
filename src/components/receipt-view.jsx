@@ -2,28 +2,32 @@ import { PokemonColors } from '@/constants/app-theme';
 import { Sounds } from '@/constants/sounds';
 import { useSoundEffect } from '@/hooks/use-sound-effect';
 import { encodeReceipt } from '@/utils/share-code';
+import { saveReceiptImage } from '@/utils/save-receipt-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, Easing, Modal, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Modal, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import ArrowRight from './ui/arrow-right';
 
 import QRCode from 'react-native-qrcode-svg';
 
-// Cross-platform toast-ish message
-function notify(title, message) {
-  if (Platform.OS === 'web') {
-    window.alert(message ? `${title}\n${message}` : title);
-  } else {
-    Alert.alert(title, message);
-  }
-}
+import { notify } from '@/utils/notify';
 
-export default function ReceiptView({ items, members, total, assignments, itemFunders, handleDownload }) {
+// Avatar colours cycle through these, matching the history cards
+const AVATAR_TINTS = [
+  { bg: '#DDF3DC', text: '#2F6B2F' },
+  { bg: '#FFF1CC', text: '#8A6A12' },
+  { bg: '#F5D6D4', text: '#8A2F2A' },
+  { bg: '#D6E8F7', text: '#2A5A78' },
+];
+
+const initials = (name = '') => name.slice(0, 2).toUpperCase();
+
+export default function ReceiptView({ items, members, total, assignments, itemFunders }) {
   const funders = useMemo(() => members.filter((m) => m.isFunder), [members]);
   const hasItemFunderMap = !!itemFunders && Object.keys(itemFunders).length > 0;
 
   const [isShare, setIsShare] = useState(false);
-  const [busy, setBusy] = useState(null); // 'code' | null
-  const [assignedItems, setAssignedItems] = useState();
+  const [busy, setBusy] = useState(null); // 'code' | 'download' | null
+  const [expandedIds, setExpandedIds] = useState(() => new Set());
   const [hasAssignedItems, setHasAssignedItems] = useState(false);
   const receiptRef = useRef(null);
   const playTap = useSoundEffect(Sounds.tap);
@@ -53,12 +57,12 @@ export default function ReceiptView({ items, members, total, assignments, itemFu
 
   // check if members have assignedItems
   useEffect(() => {
-    const allMembersHasAssignedItems = members.every(member => "assignedItems" in member);
+    const allMembersHasAssignedItems = members.every((member) => 'assignedItems' in member);
 
-    if(allMembersHasAssignedItems) {
+    if (allMembersHasAssignedItems) {
       setHasAssignedItems(true);
     }
-  })
+  });
 
   const sheetTranslate = slide.interpolate({ inputRange: [0, 1], outputRange: [500, 0] });
   const backdropOpacity = slide.interpolate({ inputRange: [0, 1], outputRange: [0, 0.5] });
@@ -117,26 +121,41 @@ export default function ReceiptView({ items, members, total, assignments, itemFu
     return map;
   }, [debts, funders]);
 
-  const summaryMembers = members;
+  const summaryMembers = funders.length > 0
+    ? members.filter((m) => !funders.some((f) => f.id === m.id))
+    : members;
 
   const sharePayload = useMemo(
-  () => encodeReceipt({ items, members, total, assignments, itemFunders }),
-  [items, members, total, assignments, itemFunders]
-);
+    () => encodeReceipt({ items, members, total, assignments, itemFunders }),
+    [items, members, total, assignments, itemFunders]
+  );
 
-  const shareQr = useMemo(() => {
-    return sharePayload;
-  }, [sharePayload]);
+  const shareQr = useMemo(() => sharePayload, [sharePayload]);
 
-  const handleAssignedItems = (id) => {
-    setAssignedItems(members.filter((item) => item.id === id));
+  const toggleExpanded = (id) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
     playTap();
-  }
+  };
 
   const copyCode = async (code) => {
     const Clipboard = await import('expo-clipboard');
     await Clipboard.setStringAsync(code);
     notify('Code copied', 'Paste it into Import in Bill Splitter.');
+  };
+
+  const handleDownload = async () => {
+    if (busy) return;
+    setBusy('download');
+    try {
+      await saveReceiptImage(receiptRef);
+    } finally {
+      setBusy(null);
+    }
   };
 
   const handleShareCode = async () => {
@@ -163,117 +182,135 @@ export default function ReceiptView({ items, members, total, assignments, itemFu
     <View style={styles.wrap}>
       {/* Everything inside this View is what gets saved as the PNG */}
       <View ref={receiptRef} collapsable={false} style={styles.captureArea}>
-        <View style={styles.itemList}>
-          <Text style={[styles.metaText, { marginBottom: 10 }]}>
-            ITEMS · {items.length} LOGGED
-          </Text>
+        <View style={styles.itemCard}>
+          <Text style={styles.sectionLabel}>ITEMS · {items.length} LOGGED</Text>
           {items.map((item) => (
-            <View key={item.id}>
-              <View style={styles.itemRow}>
-                <View style={{ flex: 1 }}>
-                  {!!item.category && (
-                    <Text style={styles.categoryTag}>{item.category.toUpperCase()}</Text>
-                  )}
-                  <Text style={styles.itemName}>{item.name}</Text>
-                </View>
-                <Text style={styles.itemPrice}>₱{item.price}</Text>
+            <View key={item.id} style={styles.itemRow}>
+              <View style={{ flex: 1 }}>
+                {!!item.category && <Text style={styles.categoryTag}>{item.category.toUpperCase()}</Text>}
+                <Text style={styles.itemName}>{item.name}</Text>
               </View>
-              <View style={styles.dashedBorder} />
+              <Text style={styles.itemPrice}>₱{item.price.toFixed(0)}</Text>
             </View>
           ))}
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>Total</Text>
+            <Text style={styles.totalAmount}>₱{Number(total).toFixed(0)}</Text>
+          </View>
         </View>
 
-        {funders.map((f) => (
-          <View key={f.id} style={styles.funderBanner}>
-            <Text style={styles.funderCrown}>👑</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.funderTitle}>{f.name} fronted ₱{amountFundedBy[f.id] ?? 0}</Text>
-              <Text style={styles.funderSubtitle}>TO BE PAID</Text>
+        {funders.map((f) => {
+          const fronted = amountFundedBy[f.id] ?? 0;
+          const owedToFunder = totalOwedByFunder[f.id] ?? 0;
+          const ownShare = Math.max(fronted - owedToFunder, 0);
+          return (
+            <View key={f.id} style={styles.funderBanner}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.funderTitle}>{f.name} fronted ₱{fronted.toFixed(0)}</Text>
+                <Text style={styles.funderSubtitle}>
+                  Own share ₱{ownShare.toFixed(0)} · others owe ₱{owedToFunder.toFixed(0)}
+                </Text>
+              </View>
             </View>
-          </View>
-        ))}
+          );
+        })}
 
         <View style={styles.summaryBox}>
-          <Text style={styles.summaryLabel}>
-            {funders.length === 0
-              ? 'EACH PAYS'
-              : funders.length === 1
-                ? `OWES ${funders[0].name.toUpperCase()}`
-                : 'WHO OWES WHOM'}
-          </Text>
+          <View style={styles.summaryHeader}>
+            <Text style={styles.summaryLabel}>
+              {funders.length === 0
+                ? 'EACH PAYS'
+                : funders.length === 1
+                  ? `OWES ${funders[0].name.toUpperCase()}`
+                  : 'WHO OWES WHOM'}
+            </Text>
+            {funders.length > 0 && (
+              <Text style={styles.summaryHeaderRight}>
+                ₱{Object.values(totalOwedByFunder).reduce((s, v) => s + v, 0).toFixed(0)} total
+              </Text>
+            )}
+          </View>
 
-          { hasAssignedItems && <Text style={styles.instruction}>Choose a Trainer's name to view the detailed split</Text>}
+          {hasAssignedItems && (
+            <Text style={styles.instruction}>Choose a trainer's name to view the detailed split</Text>
+          )}
 
-          {summaryMembers.map((member) => {
+          {summaryMembers.map((member, idx) => {
             const memberDebts = debts[member.id] ?? {};
             const owed = funders.length > 0
               ? Object.values(memberDebts).reduce((sum, amount) => sum + amount, 0)
               : (member.totalOwed ?? 0);
-            const fraction = total > 0 ? owed / total : 0;
+            const tint = AVATAR_TINTS[idx % AVATAR_TINTS.length];
             return (
-              <Pressable onPress={() => handleAssignedItems(member.id)} key={member.id} style={styles.summaryRow}>
-                <View style={styles.summaryTextRow}>
+              <Pressable
+                onPress={() => toggleExpanded(member.id)}
+                key={member.id}
+                style={styles.memberRow}
+              >
+                <View style={[styles.avatar, { backgroundColor: tint.bg }]}>
+                  <Text style={[styles.avatarText, { color: tint.text }]}>{initials(member.name)}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
                   <Text style={styles.summaryName}>{member.name}</Text>
-                  <Text style={styles.summaryAmount}>₱{owed}</Text>
-                  <View style={styles.arrowRight}>
-                      <ArrowRight width={14} height={14} strokeColor={PokemonColors.yellow} />
+                  {funders.length > 1 && Object.keys(memberDebts).length > 0 && (
+                    <View style={{ gap: 2 }}>
+                      {Object.entries(memberDebts).map(([funderId, amount]) => {
+                        const owedFunder = members.find((m) => m.id === funderId);
+                        return (
+                          <Text key={funderId} style={styles.summarySubtext}>
+                            ₱{amount.toFixed(0)} to {owedFunder?.name ?? 'unknown'}
+                          </Text>
+                        );
+                      })}
+                    </View>
+                  )}
+                </View>
+                <View style={styles.priceRowContainer}>
+                  <Text style={styles.summaryAmount}>₱{owed.toFixed(0)}</Text>
+                  <View style={expandedIds.has(member.id) && styles.chevronOpen}>
+                    <ArrowRight width={14} height={14} strokeColor={PokemonColors.cream} />
                   </View>
                 </View>
-                {funders.length > 1 && Object.keys(memberDebts).length > 0 && (
-                  <View style={{ gap: 2 }}>
-                    {Object.entries(memberDebts).map(([funderId, amount]) => {
-                      const owedFunder = members.find((m) => m.id === funderId);
-                      return (
-                        <Text key={funderId} style={styles.summarySubtext}>
-                          ₱{amount} to {owedFunder?.name ?? 'unknown'}
-                        </Text>
-                      );
-                    })}
+
+                {expandedIds.has(member.id) && (
+                  <View style={[styles.itemList, styles.detailedSplit]}>
+                    {(member.assignedItems ?? []).map((item) => (
+                      <View key={item.id} style={styles.itemRow}>
+                        <Text style={styles.detailName}>{item.name}</Text>
+                        <Text style={styles.detailName}>₱{item.price.toFixed(0)}</Text>
+                      </View>
+                    ))}
                   </View>
                 )}
-                <View style={styles.progressTrack}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      {
-                        width: `${Math.min(fraction * 100, 100)}%`,
-                        backgroundColor: member.type.border,
-                      },
-                    ]}
-                  />
-                </View>
               </Pressable>
             );
           })}
 
           {funders.map((f) => (
-            <View key={f.id} style={styles.totalOwedRow}>
-              <Text style={styles.totalOwedLabel}>Total owed to {f.name}</Text>
-              <Text style={styles.totalOwedAmount}>₱{totalOwedByFunder[f.id] ?? 0}</Text>
-            </View>
+            <Pressable onPress={() => toggleExpanded(f.id)} key={f.id}>
+              <View style={styles.totalOwedRow}>
+                <Text style={styles.totalOwedLabel}>Total owed to {f.name.toLowerCase()}</Text>
+                <View style={styles.priceRowContainer}>
+                  <Text style={styles.totalOwedAmount}>₱{(totalOwedByFunder[f.id] ?? 0).toFixed(0)}</Text>
+                  <View style={expandedIds.has(f.id) && styles.chevronOpen}>
+                    <ArrowRight width={14} height={14} strokeColor={PokemonColors.yellow} />
+                  </View>
+                </View>
+              </View>
+
+              {expandedIds.has(f.id) && (
+                <View style={[styles.itemList, styles.detailedSplit]}>
+                  {(f.assignedItems ?? []).map((item) => (
+                    <View key={item.id} style={styles.itemRow}>
+                      <Text style={styles.detailName}>{item.name}</Text>
+                      <Text style={styles.detailName}>₱{item.price.toFixed(0)}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </Pressable>
           ))}
         </View>
-        
-        { assignedItems && 
-          <View style={[styles.itemList, styles.detailedSplit]}>
-            <Text style={[styles.metaText, { marginBottom: 10 }]}>
-              {assignedItems[0].name ? `${assignedItems[0].name.toUpperCase()}'S` : "TRAINER'S"} SPLIT
-            </Text>
-            {
-              assignedItems[0].assignedItems.map((item) => (
-                <View key={item.id}>
-                  <View style={styles.itemRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.itemName}>{item.name}</Text>
-                    </View>
-                    <Text style={styles.itemPrice}>₱{item.price}</Text>
-                  </View>
-                  <View style={styles.dashedBorder} />
-                </View>
-              ))
-            }
-          </View>
-        }
       </View>
 
       {/* Actions */}
@@ -292,7 +329,7 @@ export default function ReceiptView({ items, members, total, assignments, itemFu
             disabled={!!busy}
           >
             <Text style={styles.secondaryBtnText}>
-              {busy === 'download' ? 'Saving…' : 'Save as image'}
+              {busy === 'download' ? 'Saving…' : 'Save image'}
             </Text>
           </Pressable>
 
@@ -302,7 +339,7 @@ export default function ReceiptView({ items, members, total, assignments, itemFu
             disabled={!!busy}
           >
             <Text style={styles.secondaryBtnText}>
-              {busy === 'code' ? 'Sharing…' : 'Share as code'}
+              {busy === 'code' ? 'Sharing…' : 'Copy code'}
             </Text>
           </Pressable>
         </View>
@@ -355,71 +392,91 @@ const styles = StyleSheet.create({
     // Solid background so the PNG isn't transparent
     backgroundColor: PokemonColors.contentBackground ?? '#FFFFFF',
   },
+  itemCard: {
+    borderWidth: 2,
+    borderColor: PokemonColors.border,
+    borderRadius: 16,
+    padding: 16,
+    gap: 10,
+    backgroundColor: PokemonColors.contentBackground,
+  },
+  sectionLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1,
+    color: PokemonColors.mutedText,
+  },
   itemRow: {
-    padding: 4,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderColor: PokemonColors.bodyText,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E6E6EA',
+    borderStyle: 'dotted',
   },
   itemName: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '700',
     color: PokemonColors.bodyText,
   },
   categoryTag: {
     fontSize: 9,
     fontWeight: '800',
-    color: PokemonColors.mutedText ?? '#9A9EA8',
+    color: PokemonColors.mutedText,
     letterSpacing: 0.5,
     marginBottom: 2,
   },
   itemPrice: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
     color: '#C1524C',
   },
-  dashedBorder: {
-    borderWidth: 1,
-    borderColor: PokemonColors.border,
-    borderStyle: 'dotted',
-    borderRadius: 2,
+  totalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 6,
   },
-  metaText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#9A9EA8',
+  totalLabel: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: PokemonColors.bodyText,
   },
-
+  totalAmount: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#C1524C',
+  },
   funderBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: '#FCF3D6',
+    backgroundColor: PokemonColors.dialogBackground,
     borderWidth: 2,
     borderColor: PokemonColors.border,
     borderRadius: 14,
     padding: 14,
   },
-  funderCrown: { fontSize: 24 },
   funderTitle: {
     fontSize: 15,
     fontWeight: '800',
     color: PokemonColors.bodyText,
   },
   funderSubtitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#4C9A4C',
-    marginTop: 2,
-    letterSpacing: 0.5,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#7A5C00',
   },
-
   summaryBox: {
     backgroundColor: PokemonColors.darkContainer,
     borderRadius: 16,
     padding: 18,
-    gap: 16,
+    gap: 14,
+  },
+  summaryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   summaryLabel: {
     fontSize: 13,
@@ -427,10 +484,30 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     color: PokemonColors.yellow,
   },
-  summaryRow: { gap: 6 },
-  summaryTextRow: {
+  summaryHeaderRight: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.65)',
+  },
+  memberRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 12,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 12,
+    padding: 12,
+  },
+  avatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    fontSize: 11,
+    fontWeight: '800',
   },
   summaryName: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
   summaryAmount: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
@@ -439,23 +516,41 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: 'rgba(255,255,255,0.65)',
   },
-  progressTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    overflow: 'hidden',
-  },
-  progressFill: { height: '100%', borderRadius: 3 },
   totalOwedRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
     borderTopWidth: 1,
     borderTopColor: 'rgba(255,255,255,0.15)',
     paddingTop: 12,
   },
   totalOwedLabel: { fontSize: 14, fontWeight: '700', color: PokemonColors.yellow },
   totalOwedAmount: { fontSize: 14, fontWeight: '800', color: PokemonColors.yellow },
-
+  priceRowContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  instruction: {
+    color: '#FFF',
+    opacity: 0.7,
+    fontSize: 12,
+  },
+  detailedSplit: {
+    width: '100%',
+    marginTop: 4,
+    paddingTop: 4,
+    borderTopColor: PokemonColors.cream,
+    borderTopWidth: 1,
+    borderStyle: 'dashed',
+  },
+  detailName: {
+    color: PokemonColors.cream,
+    fontSize: 13,
+  },
+  chevronOpen: {
+    transform: [{ rotate: '90deg' }],
+  },
   // ---- Action buttons ----
   actions: { gap: 10 },
   primaryBtn: {
@@ -471,22 +566,22 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: PokemonColors.bodyText,
   },
-  secondaryRow: { 
-    flexDirection: 'row', 
-    gap: 10 
+  secondaryRow: {
+    flexDirection: 'row',
+    gap: 10,
   },
   secondaryBtn: {
     flex: 1,
-    backgroundColor: PokemonColors.screenBackground,
+    backgroundColor: '#FFFFFF',
     borderWidth: 2,
-    borderColor: PokemonColors.border,
+    borderColor: '#D0D0D6',
     borderRadius: 14,
     paddingVertical: 12,
     alignItems: 'center',
   },
   secondaryBtnText: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: PokemonColors.bodyText,
   },
   pressed: { transform: [{ translateY: 2 }], opacity: 0.9 },
@@ -560,26 +655,4 @@ const styles = StyleSheet.create({
     color: PokemonColors.bodyText,
     marginTop: 8,
   },
-  shareHint: {
-    fontSize: 11,
-    color: PokemonColors.mutedText ?? '#9A9EA8',
-  },
-  detailedSplit: {
-    backgroundColor: PokemonColors.cream,
-    marginTop: 4,
-    padding: 10,
-    borderRadius: 10,
-    borderColor: PokemonColors.border,
-    borderWidth: 2
-  },
-  instruction: {
-    color: "#FFF",
-    opacity: 0.7,
-    marginTop: -12,
-    fontSize: 12
-  },
-  arrowRight: {
-    marginLeft: -125,
-    marginTop: 2
-  }
 });

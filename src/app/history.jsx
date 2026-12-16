@@ -4,8 +4,10 @@ import { Sounds } from '@/constants/sounds';
 import { useSoundEffect } from '@/hooks/use-sound-effect';
 import { decodeReceipt } from '@/utils/share-code';
 import { clearSplitHistory, deleteSplitFromHistory, getSplitHistory, saveSplitToHistory } from '@/utils/split-history';
+import { notify } from '@/utils/notify';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -20,12 +22,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
 export default function HistoryDetailScreen() {
   const router = useRouter();
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [confirmClear, setConfirmClear] = useState(false);
   const [itemToClear, setItemToClear] = useState();
+  const [search, setSearch] = useState('');
   const playTap = useSoundEffect(Sounds.tap);
 
   // ---- Import bottom sheet ----
@@ -34,6 +39,11 @@ export default function HistoryDetailScreen() {
   const [importValue, setImportValue] = useState('');
   const [importError, setImportError] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
+
+  // ---- QR scanner ----
+  const [showScanner, setShowScanner] = useState(false);
+  const [permission, requestPermission] = useCameraPermissions();
+  const scanHandled = useRef(false);
 
   const slide = useRef(new Animated.Value(0)).current;
 
@@ -65,16 +75,16 @@ export default function HistoryDetailScreen() {
     setImportError(false);
   };
 
-  const handleImportCode = async () => {
+  const importCode = async (code) => {
     if (importBusy) return;
 
-    const decoded = decodeReceipt(importValue);
-    console.log("Decoded receipt:", decoded)
+    const decoded = decodeReceipt(code);
+    console.log('Decoded receipt:', decoded);
 
     // this will handle if there is no decoded receipt
     if (!decoded) {
       setImportError(true);
-      return;
+      return false;
     }
 
     setImportBusy(true);
@@ -83,14 +93,44 @@ export default function HistoryDetailScreen() {
     try {
       await saveSplitToHistory(decoded);
       const all = await getSplitHistory();
-      console.log("history after decoding", all);
+      console.log('history after decoding', all);
       setRecords(all);
       closeImport();
       playTap();
+      return true;
     } catch {
-      // setImportError(true);
+      return false;
     } finally {
       setImportBusy(false);
+    }
+  };
+
+  const handleImportCode = () => importCode(importValue);
+
+  const openScanner = async () => {
+    if (!permission?.granted) {
+      const res = await requestPermission();
+      if (!res.granted) {
+        notify('Camera needed', 'Allow camera access to scan a receipt QR code.');
+        return;
+      }
+    }
+    scanHandled.current = false;
+    setShowScanner(true);
+    playTap();
+  };
+
+  const handleBarcodeScanned = async ({ data }) => {
+    // The camera fires repeatedly while the code is in view; only handle the first read.
+    if (scanHandled.current) return;
+    scanHandled.current = true;
+
+    setShowScanner(false);
+    const ok = await importCode(data);
+    if (!ok) {
+      setImportValue(data);
+      setShowImport(true);
+      setImportError(true);
     }
   };
 
@@ -120,21 +160,49 @@ export default function HistoryDetailScreen() {
   };
 
   const handleClearHistory = async () => {
-    if(!itemToClear) return;
-    await deleteSplitFromHistory(itemToClear)
-    setConfirmClear(false)
+    if (!itemToClear) return;
+    await deleteSplitFromHistory(itemToClear);
+    setConfirmClear(false);
 
     getSplitHistory().then((all) => {
-        setRecords(all);
+      setRecords(all);
     });
 
     setItemToClear();
-  }
+  };
 
   const formatDate = (iso) => {
     const d = new Date(iso);
     return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   };
+
+  const formatMonth = (iso) => {
+    const d = new Date(iso);
+    return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`.toUpperCase();
+  };
+
+  // Filter by search text (trainer names or date), then group by month.
+  const groupedRecords = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const filtered = query
+      ? records.filter((item) => {
+          const names = item.members.map((m) => m.name.toLowerCase()).join(' ');
+          return names.includes(query) || formatDate(item.date).toLowerCase().includes(query);
+        })
+      : records;
+
+    const groups = [];
+    filtered.forEach((item) => {
+      const label = formatMonth(item.date);
+      const last = groups[groups.length - 1];
+      if (last && last.label === label) {
+        last.items.push(item);
+      } else {
+        groups.push({ label, items: [item] });
+      }
+    });
+    return groups;
+  }, [records, search]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -150,18 +218,19 @@ export default function HistoryDetailScreen() {
               {records.length > 0 && (
                 <Pressable
                   onPress={() => {
+                    setItemToClear();
                     setConfirmClear(true);
                     playTap();
                   }}
                   style={({ pressed }) => [styles.clearButton, pressed && styles.pressed]}
                 >
-                  <Text style={styles.clearButtonText}>Clear</Text>
+                  <Text style={styles.clearButtonText}>Clear all</Text>
                 </Pressable>
               )}
 
               <Pressable
                 onPress={() => {
-                  router.push("./");
+                  router.push('./');
                   playTap();
                 }}
                 hitSlop={10}
@@ -172,11 +241,25 @@ export default function HistoryDetailScreen() {
                 <View style={styles.backButton}>
                   <BackPet width={30} />
                 </View>
-                <Text style={styles.backButtonText}>Back</Text>
               </Pressable>
             </View>
           </View>
         </View>
+
+        {!loading && records.length > 0 && (
+          <View style={styles.searchWrap}>
+            <Text style={styles.searchIcon}>⌕</Text>
+            <TextInput
+              style={styles.searchInput}
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search bills or trainers"
+              placeholderTextColor="#9A9EA8"
+              autoCorrect={false}
+              autoCapitalize="none"
+            />
+          </View>
+        )}
 
         {loading && (
           <View style={styles.centerState}>
@@ -191,48 +274,85 @@ export default function HistoryDetailScreen() {
           </View>
         )}
 
-        {!loading && records.length > 0 && (
+        {!loading && records.length > 0 && groupedRecords.length === 0 && (
+          <View style={styles.centerState}>
+            <Text style={styles.emptyText}>No matches found.</Text>
+            <Text style={styles.emptySubtext}>Try a different trainer name or date.</Text>
+          </View>
+        )}
+
+        {!loading && groupedRecords.length > 0 && (
           <ScrollView
             style={styles.content}
             contentContainerStyle={styles.contentInner}
             showsVerticalScrollIndicator={false}
           >
-            {records.map((item) => {
-              const funderIds = item.funderIds ?? (item.funderId ? [item.funderId] : []);
-              const funderNames = item.members
-                .filter((m) => funderIds.includes(m.id))
-                .map((m) => m.name);
-              return (
-                <Pressable
-                  key={item.id}
-                  onPress={() => {
-                    router.push({ pathname: '/history-record', params: { id: item.id } });
-                    playTap();
-                  }}
-                  style={({ pressed }) => [styles.recordCard, pressed && styles.pressed]}
-                >
-                  <Pressable style={styles.closeButton} onPress={() => {
-                    setConfirmClear(true);
-                    setItemToClear(item.id);
-                    playTap();
-                  }}>
-                    <Text style={styles.closeText}>X</Text>
-                  </Pressable>
-                  <View style={styles.recordHeader}>
-                    <Text style={styles.recordDate}>{formatDate(item.date)}</Text>
-                    <Text style={styles.recordTotal}>₱{item.total}</Text>
-                  </View>
+            {groupedRecords.map((group) => (
+              <View key={group.label} style={styles.group}>
+                <Text style={styles.monthLabel}>{group.label}</Text>
+                {group.items.map((item) => {
+                  const funderIds = item.funderIds ?? (item.funderId ? [item.funderId] : []);
+                  const funderNames = item.members
+                    .filter((m) => funderIds.includes(m.id))
+                    .map((m) => m.name);
+                  const perHead = item.members.length > 0 ? Number(item.total) / item.members.length : 0;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      onPress={() => {
+                        router.push({ pathname: '/history-record', params: { id: item.id } });
+                        playTap();
+                      }}
+                      style={({ pressed }) => [styles.recordCard, pressed && styles.pressed]}
+                    >
+                      <View style={styles.recordAccent} />
+                      <View style={styles.recordTop}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.recordTitle}>{formatDate(item.date)}</Text>
+                          <Text style={styles.recordMeta}>
+                            {item.items.  length} item{item.items.length !== 1 ? 's' : ''} · {item.members.length} trainer{item.members.length !== 1 ? 's' : ''}
+                          </Text>
+                        </View>
+                        <View style={{ alignItems: 'flex-end', marginRight: 30 }}>
+                          <Text style={styles.recordTotal}>₱{Number(item.total).toFixed(2)}</Text>
+                          <Text style={styles.recordEach}>₱{perHead.toFixed(2)} each</Text>
+                        </View>
+                      </View>
 
-                  <Text style={styles.recordMeta}>
-                    {item.items.length} item{item.items.length !== 1 ? 's' : ''} ·{' '}
-                    {item.members.length} trainer{item.members.length !== 1 ? 's' : ''}
-                    {funderNames.length > 0 ? ` · ${funderNames.join(' & ')} fronted it` : ''}
-                  </Text>
+                      <View style={styles.trainerRow}>
+                        {item.members.slice(0, 4).map((m, idx) => (
+                          <View
+                            key={m.id}
+                            style={[styles.avatar, { backgroundColor: idx % 2 === 0 ? '#DDF3DC' : '#FFF1CC' }]}
+                          >
+                            <Text style={styles.avatarText}>{m.name.slice(0, 2).toUpperCase()}</Text>
+                          </View>
+                        ))}
+                        {funderNames.length > 0 && (
+                          <Text style={styles.fronted}>Fronted by {funderNames.join(' & ')}</Text>
+                        )}
+                      </View>
 
-                  <Text style={styles.recordChevron}>View receipt →</Text>
-                </Pressable>
-              );
-            })}
+                      <View style={styles.recordFooter}>
+                        <Text style={styles.recordChevron}>View receipt ›</Text>
+                      </View>
+
+                      <Pressable
+                        style={styles.closeButton}
+                        hitSlop={8}
+                        onPress={() => {
+                          setItemToClear(item.id);
+                          setConfirmClear(true);
+                          playTap();
+                        }}
+                      >
+                        <Text style={styles.closeText}>✕</Text>
+                      </Pressable>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
           </ScrollView>
         )}
 
@@ -250,30 +370,32 @@ export default function HistoryDetailScreen() {
         </Pressable>
       </View>
 
-      {/* Two-button clear-history confirmation — the shared Modal only
-          supports a single action, so this is a small custom overlay. */}
+      {/* Confirmation overlay: single-bill delete or clear-all */}
       {confirmClear && (
         <View style={styles.confirmOverlay}>
           <View style={styles.confirmCard}>
-            <Text style={styles.confirmTitle}>{itemToClear ? "Clear this history?" : "Clear all history?"}</Text>
+            <Text style={styles.confirmTitle}>{itemToClear ? 'Delete this bill?' : 'Clear all history?'}</Text>
             <Text style={styles.confirmBody}>
-              {`This removes ${itemToClear ? "the split" : "every saved split"} and can't be undone.`}
+              {itemToClear
+                ? 'This bill will be removed from your history.'
+                : "Every saved split will be removed and can't be undone."}
             </Text>
             <View style={styles.confirmButtons}>
               <Pressable
                 onPress={() => {
                   setConfirmClear(false);
+                  setItemToClear();
                   playTap();
                 }}
                 style={({ pressed }) => [styles.cancelButton, pressed && styles.pressed]}
               >
-                <Text style={styles.cancelButtonText}>Cancel</Text>
+                <Text style={styles.cancelButtonText}>{itemToClear ? 'Keep it' : 'Cancel'}</Text>
               </Pressable>
               <Pressable
                 onPress={!itemToClear ? handleClear : handleClearHistory}
                 style={({ pressed }) => [styles.confirmButton, pressed && styles.pressed]}
               >
-                <Text style={styles.confirmButtonText}>Clear</Text>
+                <Text style={styles.confirmButtonText}>{itemToClear ? 'Delete bill' : 'Clear all'}</Text>
               </Pressable>
             </View>
           </View>
@@ -329,6 +451,12 @@ export default function HistoryDetailScreen() {
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </Pressable>
               <Pressable
+                onPress={openScanner}
+                style={({ pressed }) => [styles.cancelButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.cancelButtonText}>Scan QR</Text>
+              </Pressable>
+              <Pressable
                 onPress={handleImportCode}
                 disabled={importBusy || !importValue.trim()}
                 style={({ pressed }) => [
@@ -343,6 +471,28 @@ export default function HistoryDetailScreen() {
               </Pressable>
             </View>
           </Animated.View>
+        </View>
+      </Modal>
+
+      {/* Full-screen QR scanner: reads the same code that Import accepts */}
+      <Modal visible={showScanner} animationType="slide" onRequestClose={() => setShowScanner(false)}>
+        <View style={styles.scannerRoot}>
+          <CameraView
+            style={StyleSheet.absoluteFill}
+            facing="back"
+            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+            onBarcodeScanned={handleBarcodeScanned}
+          />
+          <View style={styles.scannerOverlay}>
+            <Text style={styles.scannerTitle}>Scan a receipt QR code</Text>
+            <View style={styles.scannerFrame} />
+          </View>
+          <Pressable
+            onPress={() => setShowScanner(false)}
+            style={({ pressed }) => [styles.scannerClose, pressed && styles.pressed]}
+          >
+            <Text style={styles.scannerCloseText}>Close</Text>
+          </Pressable>
         </View>
       </Modal>
     </SafeAreaView>
@@ -376,7 +526,6 @@ const styles = StyleSheet.create({
   },
   backButtonWrap: {
     alignItems: 'center',
-    gap: 3,
   },
   backButton: {
     width: 40,
@@ -389,14 +538,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backButtonText: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    color: PokemonColors.eyebrowMuted,
-  },
   eyebrow: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     color: PokemonColors.yellow,
     letterSpacing: 1.5,
@@ -419,50 +562,127 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
   },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 20,
+    marginTop: 16,
+    paddingHorizontal: 14,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#F2F2F4',
+    marginBottom: 10
+  },
+  searchIcon: {
+    fontSize: 18,
+    color: PokemonColors.hintText,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: PokemonColors.bodyText,
+    padding: 10
+  },
   content: {
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
   contentInner: {
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingTop: 16,
     paddingBottom: 100, // keeps the last card clear of the floating button
+    gap: 16,
+  },
+  group: {
     gap: 12,
+  },
+  monthLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: PokemonColors.mutedText,
+    letterSpacing: 1,
   },
   recordCard: {
     borderWidth: 2,
     borderColor: PokemonColors.border,
     borderRadius: 16,
-    padding: 20,
-    paddingTop: 32,
+    padding: 16,
+    paddingLeft: 20,
     backgroundColor: PokemonColors.contentBackground,
-    gap: 6,
-    position: "relative",
-    overflow: "hidden"
+    gap: 12,
+    overflow: 'hidden',
   },
-  recordHeader: {
+  recordAccent: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 6,
+    backgroundColor: '#4C9A4C',
+  },
+  recordTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 12,
   },
-  recordDate: {
-    fontSize: 13,
-    fontWeight: '700',
+  recordTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: PokemonColors.bodyText,
+  },
+  recordMeta: {
+    fontSize: 12,
+    fontWeight: '600',
     color: PokemonColors.mutedText,
+    marginTop: 4,
   },
   recordTotal: {
     fontSize: 17,
     fontWeight: '800',
     color: '#C1524C',
   },
-  recordMeta: {
-    fontSize: 13,
+  recordEach: {
+    fontSize: 12,
     fontWeight: '600',
+    color: PokemonColors.mutedText,
+    marginTop: 2,
+  },
+  trainerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  avatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    fontSize: 10,
+    fontWeight: '800',
     color: PokemonColors.bodyText,
   },
-  recordChevron: {
+  fronted: {
+    marginLeft: 4,
     fontSize: 12,
+    fontWeight: '600',
+    color: PokemonColors.mutedText,
+  },
+  recordFooter: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    borderTopWidth: 1,
+    borderTopColor: '#E6E6EA',
+    paddingTop: 10,
+  },
+  recordChevron: {
+    fontSize: 13,
     fontWeight: '700',
     color: '#3E82AE',
-    marginTop: 4,
   },
   centerState: {
     flex: 1,
@@ -494,7 +714,6 @@ const styles = StyleSheet.create({
     borderColor: PokemonColors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    // Android + iOS shadow so it visibly floats above the list
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.25,
@@ -510,6 +729,22 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: PokemonColors.bodyText,
   },
+  closeButton: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: PokemonColors.bodyText,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FFF',
+  },
   confirmOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.4)',
@@ -520,56 +755,56 @@ const styles = StyleSheet.create({
   },
   confirmCard: {
     width: '100%',
-    backgroundColor: PokemonColors.cream,
+    backgroundColor: '#FFFFFF',
     borderWidth: 2.5,
     borderColor: PokemonColors.border,
     borderRadius: 18,
     padding: 20,
-    gap: 14,
+    gap: 12,
   },
   confirmTitle: {
     fontSize: 18,
     fontWeight: '800',
     color: PokemonColors.bodyText,
-    textAlign: 'center',
   },
   confirmBody: {
     fontSize: 14,
     color: PokemonColors.mutedText,
-    textAlign: 'center',
     lineHeight: 20,
   },
   confirmButtons: {
     flexDirection: 'row',
+    justifyContent: 'flex-end',
     gap: 10,
+    marginTop: 4,
   },
   cancelButton: {
-    flex: 1,
     paddingVertical: 12,
+    paddingHorizontal: 20,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: PokemonColors.border,
+    borderColor: '#D0D0D6',
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
   },
   cancelButtonText: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: PokemonColors.bodyText,
   },
   confirmButton: {
-    flex: 1,
     paddingVertical: 12,
+    paddingHorizontal: 20,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: PokemonColors.border,
-    backgroundColor: '#C1524C',
+    borderColor: '#F0B8B5',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
   },
   confirmButtonText: {
     fontSize: 15,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    fontWeight: '700',
+    color: '#B42318',
   },
   pressed: {
     opacity: 0.8,
@@ -652,24 +887,45 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.5,
   },
-  closeButton: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    backgroundColor: PokemonColors.bodyText,
-    padding: 2,
-    borderRadius: 10,
-    borderTopLeftRadius: 0,
-    borderBottomRightRadius: 0,
-    height: 25,
-    width: 25,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center"
+  // ---- QR scanner ----
+  scannerRoot: {
+    flex: 1,
+    backgroundColor: '#000',
   },
-  closeText: {
-    fontSize: 12,
-    fontWeight: 700,
-    color: "#FFF"
-  }
+  scannerOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 20,
+  },
+  scannerTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    textShadowColor: 'rgba(0,0,0,0.6)',
+    textShadowRadius: 4,
+  },
+  scannerFrame: {
+    width: 240,
+    height: 240,
+    borderWidth: 3,
+    borderColor: PokemonColors.yellow,
+    borderRadius: 16,
+  },
+  scannerClose: {
+    position: 'absolute',
+    bottom: 40,
+    alignSelf: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 28,
+    borderRadius: 12,
+    borderWidth: 2.5,
+    borderColor: PokemonColors.border,
+    backgroundColor: PokemonColors.yellow,
+  },
+  scannerCloseText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: PokemonColors.bodyText,
+  },
 });

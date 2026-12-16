@@ -4,6 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 
 import PhoneOnlyGate from '@/components/android-only-gate';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import ToastHost from '@/components/toast-host';
 import { useColorScheme } from 'react-native';
 
 SplashScreen.preventAutoHideAsync();
@@ -17,6 +18,7 @@ export default function TabLayout() {
         <AppProvider>
           <AnimatedSplashOverlay />
           <Slot />
+          <ToastHost />
         </AppProvider>
       </PhoneOnlyGate>
     </ThemeProvider>
