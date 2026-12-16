@@ -2,9 +2,9 @@ import BackPet from '@/components/ui/back-pet';
 import { PokemonColors } from '@/constants/app-theme';
 import { Sounds } from '@/constants/sounds';
 import { useSoundEffect } from '@/hooks/use-sound-effect';
+import { notify } from '@/utils/notify';
 import { decodeReceipt } from '@/utils/share-code';
 import { clearSplitHistory, deleteSplitFromHistory, getSplitHistory, saveSplitToHistory } from '@/utils/split-history';
-import { notify } from '@/utils/notify';
 import { CameraView, scanFromURLAsync, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -483,13 +483,6 @@ export default function HistoryDetailScreen() {
                 <Text style={styles.cancelButtonText}>Scan QR</Text>
               </Pressable>
               <Pressable
-                onPress={uploadQrCode}
-                disabled={importBusy}
-                style={({ pressed }) => [styles.cancelButton, pressed && styles.pressed, importBusy && styles.disabled]}
-              >
-                <Text style={styles.cancelButtonText}>Upload QR</Text>
-              </Pressable>
-              <Pressable
                 onPress={handleImportCode}
                 disabled={importBusy || !importValue.trim()}
                 style={({ pressed }) => [
@@ -520,12 +513,22 @@ export default function HistoryDetailScreen() {
             <Text style={styles.scannerTitle}>Scan a receipt QR code</Text>
             <View style={styles.scannerFrame} />
           </View>
-          <Pressable
-            onPress={() => setShowScanner(false)}
-            style={({ pressed }) => [styles.scannerClose, pressed && styles.pressed]}
-          >
-            <Text style={styles.scannerCloseText}>Close</Text>
-          </Pressable>
+          <View style={styles.scannerContainer}>
+              <Pressable
+                onPress={uploadQrCode}
+                disabled={importBusy}
+                style={({ pressed }) => [styles.cancelButton, pressed && styles.pressed, importBusy && styles.disabled]}
+              >
+                <Text style={styles.cancelButtonText}>Upload QR</Text>
+              </Pressable>
+              
+              <Pressable
+                onPress={() => setShowScanner(false)}
+                style={({ pressed }) => [styles.scannerClose, pressed && styles.pressed]}
+              >
+                <Text style={styles.scannerCloseText}>Close</Text>
+              </Pressable>
+          </View>
         </View>
       </Modal>
     </SafeAreaView>
@@ -945,10 +948,16 @@ const styles = StyleSheet.create({
     borderColor: PokemonColors.yellow,
     borderRadius: 16,
   },
-  scannerClose: {
+  scannerContainer: {
     position: 'absolute',
-    bottom: 40,
-    alignSelf: 'center',
+    bottom: 100,
+    left: "50%",
+    gap: 20,
+    transform: "translateX(-50%)",
+    flexDirection: "row",
+    alignItems:"center"
+  },
+  scannerClose: {
     paddingVertical: 12,
     paddingHorizontal: 28,
     borderRadius: 12,
