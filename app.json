@@ -70,6 +70,12 @@
         }
       ],
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Bill Splitter to read a receipt QR code from your Photos."
+        }
+      ],
+      [
         "expo-camera",
         {
           "cameraPermission": "Allow Bill Splitter to scan receipt QR codes.",

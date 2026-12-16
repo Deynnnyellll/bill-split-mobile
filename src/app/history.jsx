@@ -5,7 +5,8 @@ import { useSoundEffect } from '@/hooks/use-sound-effect';
 import { decodeReceipt } from '@/utils/share-code';
 import { clearSplitHistory, deleteSplitFromHistory, getSplitHistory, saveSplitToHistory } from '@/utils/split-history';
 import { notify } from '@/utils/notify';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView, scanFromURLAsync, useCameraPermissions } from 'expo-camera';
+import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -106,6 +107,31 @@ export default function HistoryDetailScreen() {
   };
 
   const handleImportCode = () => importCode(importValue);
+
+  const uploadQrCode = async () => {
+    if (importBusy) return;
+
+    const picked = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 1,
+    });
+    if (picked.canceled) return;
+
+    setImportBusy(false);
+    try {
+      const results = await scanFromURLAsync(picked.assets[0].uri, ['qr']);
+      const code = results?.[0]?.data;
+      if (!code) {
+        notify('No QR code found', 'Pick a clearer screenshot of the receipt QR code.');
+        return;
+      }
+      setImportValue(code);
+      await importCode(code);
+    } catch (err) {
+      console.error(err);
+      notify('Could not read the image', 'Try a different photo.');
+    }
+  };
 
   const openScanner = async () => {
     if (!permission?.granted) {
@@ -455,6 +481,13 @@ export default function HistoryDetailScreen() {
                 style={({ pressed }) => [styles.cancelButton, pressed && styles.pressed]}
               >
                 <Text style={styles.cancelButtonText}>Scan QR</Text>
+              </Pressable>
+              <Pressable
+                onPress={uploadQrCode}
+                disabled={importBusy}
+                style={({ pressed }) => [styles.cancelButton, pressed && styles.pressed, importBusy && styles.disabled]}
+              >
+                <Text style={styles.cancelButtonText}>Upload QR</Text>
               </Pressable>
               <Pressable
                 onPress={handleImportCode}
