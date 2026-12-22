@@ -2,6 +2,7 @@ import { PokemonColors } from '@/constants/app-theme';
 import { Sounds } from '@/constants/sounds';
 import { useSoundEffect } from '@/hooks/use-sound-effect';
 import { encodeReceipt } from '@/utils/share-code';
+import { getShares } from '@/utils/split-ratio';
 import { saveReceiptImage } from '@/utils/save-receipt-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
@@ -21,7 +22,7 @@ const AVATAR_TINTS = [
 
 const initials = (name = '') => name.slice(0, 2).toUpperCase();
 
-export default function ReceiptView({ items, members, total, assignments, itemFunders }) {
+export default function ReceiptView({ items, members, total, assignments, itemFunders, splitRatios }) {
   const funders = useMemo(() => members.filter((m) => m.isFunder), [members]);
   const hasItemFunderMap = !!itemFunders && Object.keys(itemFunders).length > 0;
 
@@ -78,11 +79,11 @@ export default function ReceiptView({ items, members, total, assignments, itemFu
         if (!funderId) return;
         const sharers = assignments[item.id] ?? [];
         if (sharers.length === 0) return;
-        const each = item.price / sharers.length;
+        const shares = getShares(item, sharers, splitRatios?.[item.id]);
         sharers.forEach((sharerId) => {
           if (sharerId === funderId) return;
           map[sharerId] = map[sharerId] || {};
-          map[sharerId][funderId] = (map[sharerId][funderId] ?? 0) + each;
+          map[sharerId][funderId] = (map[sharerId][funderId] ?? 0) + (shares[sharerId] ?? 0);
         });
       });
     } else if (funders.length === 1) {
@@ -94,7 +95,7 @@ export default function ReceiptView({ items, members, total, assignments, itemFu
     }
 
     return map;
-  }, [items, assignments, itemFunders, funders, hasItemFunderMap, members]);
+  }, [items, assignments, itemFunders, funders, hasItemFunderMap, members, splitRatios]);
 
   const amountFundedBy = useMemo(() => {
     const map = {};

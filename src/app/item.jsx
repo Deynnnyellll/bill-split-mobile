@@ -11,6 +11,7 @@ import ScreenHeader from '@/components/screen-header';
 import { PokemonColors } from '@/constants/app-theme';
 import { Sounds } from '@/constants/sounds';
 import { useSoundEffect } from '@/hooks/use-sound-effect';
+import { OCR_SUPPORTED } from '@/utils/receipt-ocr';
 import { saveDraft } from '@/utils/split-draft';
 
 import Modal from '@/components/modal';
@@ -21,6 +22,7 @@ export default function ItemScreen() {
   const [itemName, setItemName] = useState('');
   const [category, setCategory] = useState('');
   const [price, setPrice] = useState('');
+  const [manualMode, setManualMode] = useState(false);
   const [isModal, setIsModal] = useState(false);
   const [isMissingInputModal, setIsMissingInputModal] = useState(false);
   const [isDone, setIsDone] = useState(false);
@@ -114,6 +116,36 @@ export default function ItemScreen() {
 
         <ScrollView style={{backgroundColor: "#FFF"}}>
           <View style={styles.content}>
+            {!manualMode && items.length === 0 && (
+              <View style={styles.modeChooser}>
+                <Text style={styles.modeChooserTitle}>How do you want to add the bill?</Text>
+                <Pressable
+                  onPress={() => {
+                    playTap();
+                    setManualMode(true);
+                  }}
+                  style={({ pressed }) => [styles.modeOption, pressed && styles.pressed]}
+                >
+                  <Text style={styles.modeOptionTitle}>Enter manually</Text>
+                  <Text style={styles.modeOptionSub}>Type each item and price.</Text>
+                </Pressable>
+                {OCR_SUPPORTED && (
+                  <Pressable
+                    onPress={() => {
+                      playTap();
+                      router.push('/scan-receipt');
+                    }}
+                    style={({ pressed }) => [styles.modeOptionPrimary, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.modeOptionTitle}>Scan receipt</Text>
+                    <Text style={styles.modeOptionSub}>Take a photo and check the items.</Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+
+            {(manualMode || items.length > 0) && (
+            <>
             <View style={styles.inputRow}>
               <TextInput
                 style={styles.inputCategory}
@@ -151,6 +183,9 @@ export default function ItemScreen() {
                 <Text style={styles.addButtonText}>+</Text>
               </Pressable>
             </View>
+
+            </>
+            )}
 
             <Text style={styles.metaText}>ITEMS · {items.length} LOGGED</Text>
 
@@ -395,5 +430,25 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.8,
-  }
+  },
+  modeChooser: { gap: 12 },
+  modeChooserTitle: { fontSize: 15, fontWeight: '700', color: PokemonColors.bodyText },
+  modeOption: {
+    borderWidth: 2,
+    borderColor: PokemonColors.border,
+    borderRadius: 14,
+    padding: 16,
+    backgroundColor: '#FFFFFF',
+    gap: 4,
+  },
+  modeOptionPrimary: {
+    borderWidth: 2,
+    borderColor: PokemonColors.border,
+    borderRadius: 14,
+    padding: 16,
+    backgroundColor: PokemonColors.yellow,
+    gap: 4,
+  },
+  modeOptionTitle: { fontSize: 16, fontWeight: '800', color: PokemonColors.bodyText },
+  modeOptionSub: { fontSize: 13, fontWeight: '600', color: PokemonColors.mutedText },
 });

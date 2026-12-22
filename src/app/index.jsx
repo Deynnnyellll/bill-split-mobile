@@ -24,6 +24,7 @@ export default function HomeScreen() {
     setItems,
     setAssignments,
     setItemFunders,
+    setSplitRatios,
     splitCompleted,
     setSplitCompleted,
     setPet,
@@ -42,6 +43,7 @@ export default function HomeScreen() {
     setItems([]);
     setAssignments({});
     setItemFunders({});
+    setSplitRatios({});
 
     if (splitCompleted) {
       setIsCompleteModal(true);
@@ -55,6 +57,7 @@ export default function HomeScreen() {
     setTotal(draft.total ?? 0);
     setAssignments(draft.assignments ?? {});
     setItemFunders(draft.itemFunders ?? {});
+    setSplitRatios(draft.splitRatios ?? {});
     router.push(draft.route);
   };
 

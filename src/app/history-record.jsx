@@ -107,6 +107,7 @@ export default function HistoryRecordScreen() {
                 total={record.total}
                 assignments={record.assignments}
                 itemFunders={record.itemFunders}
+                splitRatios={record.splitRatios}
               />
 
               <Pressable style={styles.editContainer} onPress={() => setConfirmEdit(true)}>

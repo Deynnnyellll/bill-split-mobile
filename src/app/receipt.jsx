@@ -21,7 +21,7 @@ export default function AssignScreen() {
   const [saveFailed, setSaveFailed] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const { items, members, total, assignments, itemFunders, setItems, setMembers, setAssignments, setItemFunders, setTotal, setSplitCompleted } = useContext(AppContext);
+  const { items, members, total, assignments, itemFunders, splitRatios, setItems, setMembers, setAssignments, setItemFunders, setSplitRatios, setTotal, setSplitCompleted } = useContext(AppContext);
 
   const DIALOG_TEXT = 'Everyone share is set. You can tap share to send it around.';
   const TYPE_SPEED_MS = 30;
@@ -31,7 +31,7 @@ export default function AssignScreen() {
   const handleSave = async () => {
     if (saving) return;
     setSaving(true);
-    const result = await saveSplitToHistory({ items, members, total, assignments, itemFunders });
+    const result = await saveSplitToHistory({ items, members, total, assignments, itemFunders, splitRatios });
     setSaving(false);
 
     if (result) {
@@ -51,6 +51,7 @@ export default function AssignScreen() {
       setItems([]);
       setAssignments({});
       setItemFunders({});
+      setSplitRatios({});
       setSplitCompleted(true);
       router.push("./");
     }, 500);
@@ -92,6 +93,7 @@ export default function AssignScreen() {
             total={total}
             assignments={assignments}
             itemFunders={itemFunders}
+            splitRatios={splitRatios}
           />
         </ScrollView>
 

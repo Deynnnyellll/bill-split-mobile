@@ -12,7 +12,7 @@ const DRAFT_KEY = 'bill-splitter:draft';
  * the next step, not on every keystroke.
  * @param {{ members: object[], items: object[], total: number, assignments: object, itemFunders: object, step: number, route: string }} draft
  */
-export async function saveDraft({ members, items, total, assignments, itemFunders, step, route }) {
+export async function saveDraft({ members, items, total, assignments, itemFunders, splitRatios, step, route }) {
   try {
     const record = {
       members,
@@ -20,6 +20,7 @@ export async function saveDraft({ members, items, total, assignments, itemFunder
       total,
       assignments,
       itemFunders,
+      splitRatios: splitRatios ?? {},
       step,
       route,
       updatedAt: new Date().toISOString(),

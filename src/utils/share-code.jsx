@@ -9,7 +9,7 @@ import LZString from 'lz-string';
 //   i: [[name, price, category, [sharerIdx...], funderIdx|-1], ...] }
 const TYPE_LABELS = ['Grass', 'Fire', 'Water'];
 
-export function toCompact({ items, members, total, assignments, itemFunders }) {
+export function toCompact({ items, members, total, assignments, itemFunders, splitRatios }) {
   const indexOf = new Map(members.map((m, idx) => [m.id, idx]));
   return {
     v: 2,
@@ -20,11 +20,15 @@ export function toCompact({ items, members, total, assignments, itemFunders }) {
       m.isFunder ? 1 : 0,
     ]),
     i: items.map((item) => {
-      const sharers = (assignments?.[item.id] ?? [])
-        .map((id) => indexOf.get(id))
-        .filter((idx) => idx !== undefined);
+      const sharerIds = (assignments?.[item.id] ?? []).filter((id) => indexOf.has(id));
+      const sharers = sharerIds.map((id) => indexOf.get(id));
       const funderIdx = itemFunders?.[item.id] != null ? indexOf.get(itemFunders[item.id]) : undefined;
-      return [item.name, Number(item.price), item.category ?? '', sharers, funderIdx ?? -1];
+      const ratio = splitRatios?.[item.id];
+      // Percents aligned with `sharers`; null means an equal split.
+      const pcts = ratio?.mode === 'percent'
+        ? sharerIds.map((id) => ratio.percents?.[id] ?? 0)
+        : null;
+      return [item.name, Number(item.price), item.category ?? '', sharers, funderIdx ?? -1, pcts];
     }),
   };
 }
@@ -51,11 +55,17 @@ export function fromCompact(data) {
   }));
   const assignments = {};
   const itemFunders = {};
-  data.i.forEach(([, , , sharers, funderIdx], idx) => {
+  const splitRatios = {};
+  data.i.forEach(([, , , sharers, funderIdx, pcts], idx) => {
     assignments[`i${idx}`] = sharers.map((s) => `m${s}`);
     if (funderIdx >= 0) itemFunders[`i${idx}`] = `m${funderIdx}`;
+    if (Array.isArray(pcts)) {
+      const percents = {};
+      sharers.forEach((s, j) => { percents[`m${s}`] = pcts[j] ?? 0; });
+      splitRatios[`i${idx}`] = { mode: 'percent', percents };
+    }
   });
-  return { items, members, total: data.t, assignments, itemFunders };
+  return { items, members, total: data.t, assignments, itemFunders, splitRatios };
 }
 
 export function encodeReceipt(receipt) {

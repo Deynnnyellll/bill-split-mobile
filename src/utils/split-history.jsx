@@ -31,7 +31,7 @@ export async function getSplitHistory() {
  * a complete set of items and assignments) — not on every render.
  * @param {{ items: object[], members: object[], total: number, assignments: object, itemFunders: object }} split
  */
-export async function saveSplitToHistory({ items, members, total, assignments, itemFunders }) {
+export async function saveSplitToHistory({ items, members, total, assignments, itemFunders, splitRatios }) {
   try {
     const existing = await getSplitHistory();
     const funderIds = members.filter((m) => m.isFunder).map((m) => m.id);
@@ -44,6 +44,7 @@ export async function saveSplitToHistory({ items, members, total, assignments, i
       members,
       assignments: assignments ?? {},
       itemFunders: itemFunders ?? {},
+      splitRatios: splitRatios ?? {},
       funderIds,
     };
 
