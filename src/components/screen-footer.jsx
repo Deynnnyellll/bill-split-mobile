@@ -10,6 +10,8 @@ export default function ScreenFooter({
   backLabel = 'Back',
   nextLabel,
   showBack = true,
+  secondaryLabel,
+  onSecondary,
   hintLeft = 'ENTER NEXT',
   hintRight = 'BKSP BACK',
 }) {
@@ -18,6 +20,11 @@ export default function ScreenFooter({
 
   const handleBack = () => {
     onBack?.();
+    playBack();
+  };
+
+  const handleSecondary = () => {
+    onSecondary?.();
     playBack();
   };
 
@@ -34,6 +41,13 @@ export default function ScreenFooter({
             onPress={handleBack}
             style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
             <Text style={styles.backButtonText}>{backLabel}</Text>
+          </Pressable>
+        ) : null}
+        {secondaryLabel ? (
+          <Pressable
+            onPress={handleSecondary}
+            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
+            <Text style={styles.backButtonText}>{secondaryLabel}</Text>
           </Pressable>
         ) : null}
         <Pressable

@@ -5,7 +5,7 @@ import { useContext, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import BuddySprite from '@/components/buddy-sprite';
+import BuddySvgSprite from '@/components/buddy-svg-sprite';
 import ScreenFooter from '@/components/screen-footer';
 import ScreenHeader from '@/components/screen-header';
 import { PokemonColors } from '@/constants/app-theme';
@@ -335,7 +335,7 @@ export default function ItemScreen() {
 
       {
           isDone && 
-          <BuddySprite
+          <BuddySvgSprite
             pet={pet}
             anim={"great"}
             style={{ position: 'absolute', right: 16, bottom: "12%" }}

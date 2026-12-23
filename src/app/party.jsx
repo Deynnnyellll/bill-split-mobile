@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import ScreenFooter from '@/components/screen-footer';
 import ScreenHeader from '@/components/screen-header';
 
-import BuddySprite from '@/components/buddy-sprite';
+import BuddySvgSprite from '@/components/buddy-svg-sprite';
 import Modal from '@/components/modal';
 import { PokemonColors } from '@/constants/app-theme';
 import { Sounds } from '@/constants/sounds';
@@ -153,8 +153,8 @@ export default function PartyScreen() {
 
       {
         isDone && 
-        <BuddySprite
-          pet={pet}
+        <BuddySvgSprite
+          pet={"metal"}
           anim={"great"}
           style={{ position: 'absolute', right: 16, bottom: "12%" }}
         /> 

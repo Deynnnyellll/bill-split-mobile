@@ -5,7 +5,7 @@ import { useContext, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import BuddySprite from '@/components/buddy-sprite';
+import BuddySvgSprite from '@/components/buddy-svg-sprite';
 import ScreenFooter from '@/components/screen-footer';
 import ScreenHeader from '@/components/screen-header';
 import { PokemonColors } from '@/constants/app-theme';
@@ -27,6 +27,9 @@ export default function ItemScreen() {
   const [isMissingInputModal, setIsMissingInputModal] = useState(false);
   const [isDone, setIsDone] = useState(false);
   const [isDuplicateModal, setIsDuplicateModal] = useState(false);
+  // Buddy reaction on each added item: bump the key to replay the `reaction`.
+  const [reaction, setReaction] = useState(null);
+  const [reactionKey, setReactionKey] = useState(0);
   const playTap = useSoundEffect(Sounds.tap);
   const playConfirm = useSoundEffect(Sounds.confirm);
 
@@ -73,6 +76,8 @@ export default function ItemScreen() {
 
     setItemName('');
     setPrice('');
+    setReactionKey((k) => k + 1);
+    setReaction('peak');
     playTap();
   };
 
@@ -97,7 +102,7 @@ export default function ItemScreen() {
 
   useEffect(() => {
     setTotal(items.reduce((sum, item) => sum + item.price, 0));
-  }, [items])
+  }, [items, setTotal])
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -230,12 +235,25 @@ export default function ItemScreen() {
 
       {
         isDone && 
-        <BuddySprite
+        <BuddySvgSprite
           pet={pet}
           anim={"great"}
           style={{ position: 'absolute', right: 16, bottom: "12%" }}
         /> 
       }
+
+      {
+        !isDone && items.length > 0 &&
+        <BuddySvgSprite
+          pet={pet}
+          anim="idle"
+          size={96}
+          reaction={reaction}
+          reactionKey={reactionKey}
+          style={{ position: 'absolute', right: 16, bottom: "12%" }}
+        />
+      }
+
 
       <Modal text={"Your Bag is empty! Please enter some items."} isModal={isModal} metal={false} closeModal={() => setIsModal(prev => !prev)} />
       <Modal text={"Item already recorded in the dex!"} isModal={isDuplicateModal} metal={false} closeModal={() => setIsDuplicateModal(prev => !prev)} />

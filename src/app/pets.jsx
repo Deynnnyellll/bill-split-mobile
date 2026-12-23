@@ -1,59 +1,40 @@
 import useTyper from '@/hooks/useTyper';
 import { useRouter } from 'expo-router';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import BuddySvgSprite, { PetPreview } from '@/components/buddy-svg-sprite';
 import ScreenFooter from '@/components/screen-footer';
 import ScreenHeader from '@/components/screen-header';
 import { PokemonColors } from '@/constants/app-theme';
+import { PETS } from '@/constants/pets';
 import { Sounds } from '@/constants/sounds';
 import { AppContext } from '@/context/context';
 import { useSoundEffect } from '@/hooks/use-sound-effect';
 import { useContext, useState } from 'react';
 
-// pets
-import Capybara from "@/assets/images/pets/capybara.png";
-import Cosmic from "@/assets/images/pets/cosmic.png";
-import Moon from "@/assets/images/pets/moon.png";
-import Owl from "@/assets/images/pets/owl.png";
-import Panda from "@/assets/images/pets/panda.png";
-import Screw from "@/assets/images/pets/screw.png";
-import Wolf from "@/assets/images/pets/wolf.png";
-import { SPRITES } from '@/constants/sprites';
 import { savePet } from '@/utils/save-pet';
 
-
 export default function PetScreen() {
-  // this is for useTyper
-  const DIALOG_TEXT = "Who will keep an eye on the loot?";
+  const DIALOG_TEXT = 'Who will keep an eye on the loot?';
   const TYPE_SPEED_MS = 30;
-  const pets = [ 
-    { src:Panda, value: "panda" }, { src:Screw, value: "screw" }, { src:Wolf, value: "wolf" },
-    { src:Capybara, value: "capybara" }, { src:Cosmic, value: "cosmic" }, { src:Owl, value: "owl" },
-    { src:Moon, value: "moon" },
-  ];
-  const {
-    setPet,
-  } = useContext(AppContext);
 
-  const [isPet, setIsPet] = useState({bool: false, value: null});
+  const { pet, setPet } = useContext(AppContext);
+  const [previewKey, setPreviewKey] = useState(0);
   const playTap = useSoundEffect(Sounds.confirm);
   const router = useRouter();
 
-  // call the custom hook
   const typedDialogText = useTyper(DIALOG_TEXT, TYPE_SPEED_MS);
 
+  const selectedLabel = PETS.find((p) => p.id === pet)?.label ?? '';
+
+  // Save immediately and replay the celebration so the choice feels confirmed.
   const handleChoosePet = (selectedPet) => {
     setPet(selectedPet);
-    setIsPet({...isPet, bool: true, value: selectedPet});
-    handleSavingPet(selectedPet);
-    
+    savePet(selectedPet);
+    setPreviewKey((k) => k + 1);
     playTap();
-  }
-
-  const handleSavingPet = async (selectedPet) => {
-    await savePet(selectedPet);
-  }
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -71,34 +52,53 @@ export default function PetScreen() {
           <Text style={styles.dialogArrow}>▼</Text>
         </View>
 
-        <ScrollView style={styles.content}>
-          <View style={styles.petContainer}>
-            {
-              Object.entries(SPRITES).map(([petName, petData]) => {
-                const idleFrame = petData.idle?.[0];
-
-                if(!idleFrame) return null
-
-                return (
-                  <Pressable style={({ pressed }) => [styles.petCol, pressed && styles.pressed]} key={petName} onPress={() => handleChoosePet(petName)}>
-                    <Image style={styles.pet} source={idleFrame} />
-                    <Text style={styles.petName}>{petName.toUpperCase()}</Text>
-                  </Pressable>
-                )
-              })
-            }
+        <ScrollView style={styles.content} contentContainerStyle={styles.contentInner}>
+          {/* Live preview of the currently selected buddy */}
+          <View style={styles.previewCard}>
+            <Text style={styles.previewEyebrow}>YOUR BILL BUDDY</Text>
+            <View style={styles.previewStage}>
+              {pet ? (
+                <BuddySvgSprite key={previewKey} pet={pet} anim="great" size={150} loop={false} />
+              ) : (
+                <Text style={styles.previewEmpty}>Tap a buddy below</Text>
+              )}
+            </View>
+            <Text style={styles.previewName}>{selectedLabel || '—'}</Text>
           </View>
 
-          {
-            isPet && isPet.bool === true &&
-            <View style={[styles.memberCol, {backgroundColor: PokemonColors.darkContainer, paddingVertical: 20}]}>
-              <View>
-                <Text style={{color: PokemonColors.yellow}}>YOUR BILL BUDDY</Text>
-              </View>
+          <Text style={styles.sectionLabel}>CHOOSE ONE</Text>
 
-              <Text style={styles.chosenPet}>{isPet.value}</Text>
-            </View>
-          }
+          <View style={styles.grid}>
+            {PETS.map((option) => {
+              const selected = pet === option.id;
+              return (
+                <Pressable
+                  key={option.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`Choose ${option.label}`}
+                  onPress={() => handleChoosePet(option.id)}
+                  style={({ pressed }) => [
+                    styles.tile,
+                    selected && styles.tileSelected,
+                    pressed && styles.tilePressed,
+                  ]}
+                >
+                  {selected && (
+                    <View style={styles.checkBadge}>
+                      <Text style={styles.checkText}>✓</Text>
+                    </View>
+                  )}
+                  <PetPreview pet={option.id} size={80} />
+                  <Text style={[styles.tileName, selected && styles.tileNameSelected]}>
+                    {option.label.toUpperCase()}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Text style={styles.hint}>Your pick is saved automatically.</Text>
         </ScrollView>
 
         <ScreenFooter
@@ -111,18 +111,11 @@ export default function PetScreen() {
   );
 }
 
+
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: PokemonColors.cream,
-  },
-  card: {
-    flex: 1,
-    backgroundColor: PokemonColors.cream,
-  },
-  headerWrap: {
-    position: 'relative',
-  },
+  safeArea: { flex: 1, backgroundColor: PokemonColors.cream },
+  card: { flex: 1, backgroundColor: PokemonColors.cream },
+  headerWrap: { position: 'relative' },
   dialogBox: {
     backgroundColor: PokemonColors.cream,
     paddingHorizontal: 20,
@@ -144,79 +137,98 @@ const styles = StyleSheet.create({
     color: '#C1524C',
     fontSize: 12,
   },
-  content: {
-    flex: 1,
-    flexDirection: 'column',
+  content: { flex: 1, backgroundColor: '#FFFFFF' },
+  contentInner: {
     paddingHorizontal: 20,
-    paddingVertical: 28,
-    gap: 16,
-    backgroundColor: '#FFFFFF',
+    paddingVertical: 24,
+    gap: 18,
   },
-  instruction: {
-    fontSize: 16,
-    fontWeight: 600
+  previewCard: {
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 2.5,
+    borderColor: PokemonColors.border,
+    borderRadius: 16,
+    backgroundColor: PokemonColors.darkContainer,
+    paddingVertical: 18,
+    paddingHorizontal: 14,
   },
-  petContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 8
-  },  
-  petCol: {
-    alignItems: "center",
-    gap: 10,
-    borderWidth: 2,
-    borderColor: "rgba(0, 0, 0, 0.2)",
-    padding: 2,
-    borderRadius: 10,
-    flexGrow: 0,
-    flexBasis: "31%"
-  },
-  pet: {
-    width: 90,
-    height: 90,
-  },
-  petName: {
-    fontSize: 14,
-    fontWeight: 600
-  },  
-  screenText: {
-    textAlign: 'center',
-    fontSize: 26,
+  previewEyebrow: {
+    fontSize: 12,
     fontWeight: '800',
-    lineHeight: 32,
-  },
-  screenTextYellow: {
+    letterSpacing: 1,
     color: PokemonColors.yellow,
   },
-  screenTextWhite: {
-    color: '#FFFFFF',
+  previewStage: {
+    height: 160,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  metaText: {
-    color: '#7A7E88',
-    fontSize: 13,
+  previewEmpty: {
+    fontSize: 14,
     fontWeight: '600',
+    color: 'rgba(255,255,255,0.7)',
   },
-  pressed: {
-    backgroundColor: "rgba(245, 196, 69, 0.5)",
-    borderBottomWidth: 4,
-    borderColor: PokemonColors.border
+  previewName: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    textTransform: 'capitalize',
   },
-  memberCol: {
-    alignItems: 'flex-start',
-    gap: 12,
-    borderWidth: 2,
-    borderColor: PokemonColors.border,
-    borderRadius: 14,
-    paddingHorizontal: 14,
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 1,
+    color: '#7A7E88',
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  tile: {
+    width: '31%',
+    alignItems: 'center',
+    gap: 6,
     paddingVertical: 12,
+    borderWidth: 2,
+    borderColor: 'rgba(0, 0, 0, 0.2)',
+    borderRadius: 14,
     backgroundColor: '#FFFFFF',
-    marginTop: 20
   },
-  chosenPet: {
-    color: "#FFFFFF", 
-    fontSize: 16, 
-    textTransform: "capitalize", 
-    fontWeight: 700
-  }
+  tileSelected: {
+    borderColor: PokemonColors.border,
+    borderBottomWidth: 5,
+    backgroundColor: 'rgba(245, 196, 69, 0.35)',
+  },
+  tilePressed: { opacity: 0.85 },
+  checkBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: PokemonColors.border,
+    zIndex: 1,
+  },
+  checkText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: PokemonColors.yellow,
+  },
+  tileName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: PokemonColors.bodyText,
+  },
+  tileNameSelected: { fontWeight: '800' },
+  hint: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#7A7E88',
+    textAlign: 'center',
+  },
 });

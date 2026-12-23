@@ -8,11 +8,12 @@ import Modal from '@/components/modal';
 import ScreenFooter from '@/components/screen-footer';
 import ScreenHeader from '@/components/screen-header';
 import { PokemonColors, TYPE_BADGES } from '@/constants/app-theme';
+import { isValidPet } from '@/constants/pets';
 import { Sounds } from '@/constants/sounds';
 import { AppContext } from '@/context/context';
 import { useSoundEffect } from '@/hooks/use-sound-effect';
 import { getPet } from '@/utils/save-pet';
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 
 export default function HomeScreen() {
   // this is for useTyper
@@ -30,14 +31,20 @@ export default function HomeScreen() {
     setPet,
   } = useContext(AppContext);
   const playTap = useSoundEffect(Sounds.tap);
-  const [isCompleteModal, setIsCompleteModal] = useState(false);
+  const [isCompleteModal, setIsCompleteModal] = useState(() => splitCompleted);
 
   const router = useRouter();
 
   // call the custom hook
   const typedDialogText = useTyper(DIALOG_TEXT, TYPE_SPEED_MS);
 
+  // Reset the split on mount, and show the "saved" modal if a split just finished.
+  // Captured once so the effect runs only on mount, without a stale dependency list.
+  const didInit = useRef(false);
   useEffect(() => {
+    if (didInit.current) return;
+    didInit.current = true;
+
     setTotal(0);
     setMembers([]);
     setItems([]);
@@ -46,10 +53,9 @@ export default function HomeScreen() {
     setSplitRatios({});
 
     if (splitCompleted) {
-      setIsCompleteModal(true);
       setSplitCompleted(false);
     }
-  }, [])
+  }, [setTotal, setMembers, setItems, setAssignments, setItemFunders, setSplitRatios, splitCompleted, setSplitCompleted]);
 
   const handleResumeDraft = (draft) => {
     setMembers(draft.members ?? []);
@@ -65,13 +71,14 @@ export default function HomeScreen() {
     const loadSavedPet = async () => {
       const savedPet = await getPet();
 
-      if(savedPet) {
+      // Ignore stale values (e.g. a pet that was removed from PETS).
+      if (savedPet && isValidPet(savedPet)) {
         setPet(savedPet);
       }
     }
 
     loadSavedPet();
-  }, [])
+  }, [setPet]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -131,9 +138,9 @@ export default function HomeScreen() {
         <ScreenFooter
           showBack={false}
           nextLabel="Start the split"
-          // backLabel='Pets'
+          secondaryLabel="Pick your pal"
+          onSecondary={() => router.push('/pets')}
           onNext={() => router.push('/party')}
-          // onBack={() => router.push("pets")}
         />
       </View>
 

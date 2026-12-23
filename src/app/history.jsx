@@ -1,3 +1,4 @@
+import PokemonModal from '@/components/modal';
 import BackPet from '@/components/ui/back-pet';
 import { PokemonColors } from '@/constants/app-theme';
 import { Sounds } from '@/constants/sounds';
@@ -29,6 +30,7 @@ export default function HistoryDetailScreen() {
   const router = useRouter();
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isImportItemSuccess, setIsImportItemSuccess] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [itemToClear, setItemToClear] = useState();
   const [search, setSearch] = useState('');
@@ -127,6 +129,8 @@ export default function HistoryDetailScreen() {
       }
       setImportValue(code);
       await importCode(code);
+
+      setShowScanner(false);
     } catch (err) {
       console.error(err);
       notify('Could not read the image', 'Try a different photo.');
@@ -531,6 +535,8 @@ export default function HistoryDetailScreen() {
           </View>
         </View>
       </Modal>
+
+      <PokemonModal text={"Item successfully imported into the dex."} isModal={isImportItemSuccess} metal={false} closeModal={() => setIsImportItemSuccess(prev => !prev)} />
     </SafeAreaView>
   );
 }

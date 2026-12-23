@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ScreenFooter from '@/components/screen-footer';
+import BuddySvgSprite from '@/components/buddy-svg-sprite';
 import ScreenHeader from '@/components/screen-header';
 import { PokemonColors } from '@/constants/app-theme';
 import { Sounds } from '@/constants/sounds';
@@ -26,9 +27,11 @@ export default function AssignScreen() {
   const router = useRouter();
   const [isModal, setIsModal] = useState(false);
   const playTap = useSoundEffect(Sounds.tap);
+  const [reaction, setReaction] = useState(null);
+  const [reactionKey, setReactionKey] = useState(0);
 
   // assignments: { [itemId]: string[] of memberIds sharing that item }
-  const { members, setMembers, items, assignments, setAssignments, itemFunders, splitRatios, setSplitRatios } = useContext(AppContext);
+  const { members, setMembers, items, assignments, setAssignments, itemFunders, splitRatios, setSplitRatios, pet } = useContext(AppContext);
 
   const DIALOG_TEXT = 'Tag everyone who shared each item.';
   const TYPE_SPEED_MS = 30;
@@ -41,6 +44,9 @@ export default function AssignScreen() {
   );
 
   const toggleAssignment = (itemId, memberId) => {
+    // Tag/untag reaction: the buddy lands with a squash each time someone is toggled.
+    setReactionKey((k) => k + 1);
+    setReaction('land');
     setAssignments((prev) => {
       const current = prev[itemId] ?? [];
       const next = current.includes(memberId)
@@ -284,6 +290,18 @@ export default function AssignScreen() {
             </View>
           </View>
         </ScrollView>
+
+        {Object.values(assignments).some((s) => s?.length > 0) && (
+          <BuddySvgSprite
+            pet={pet}
+            anim="idle"
+            size={96}
+            reaction={reaction}
+            reactionKey={reactionKey}
+            style={{ position: 'absolute', right: 16, bottom: 110 }}
+          />
+        )}
+
 
         <ScreenFooter
           nextLabel="See the receipt"
