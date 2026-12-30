@@ -1,24 +1,31 @@
 import { AppContext } from '@/context/context';
 import { useContext, useEffect, useState } from 'react';
-import { Modal as RNModal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Modal as RNModal, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+
+import Svg from 'react-native-svg';
 
 import BuddySvgSprite from '@/components/buddy-svg-sprite';
-import { PokemonColors } from '@/constants/app-theme';
+import { HANGING_MODAL_ANIMATIONS, HANGING_MODAL_FPS } from '@/components/hanging-modal/modal-frames';
+import { ModalRopeTop } from '@/components/hanging-modal/modal-rope';
+import { PokemonTypography } from '@/constants/app-theme';
 import { Sounds } from '@/constants/sounds';
 import { useSoundEffect } from '@/hooks/use-sound-effect';
-import { HANGING_MODAL_ANIMATIONS, HANGING_MODAL_FPS } from '@/components/hanging-modal/modal-frames';
 
+// Sign size on screen. The SVG viewBox is 360 x 420; the sign body spans y 140 to 336.
 const WIDTH = 300;
 const HEIGHT = 350;
-// Close button centre and radius in the SVG viewBox (360 x 420), idle position.
 const VIEW_W = 360;
+const SCALE = WIDTH / VIEW_W;
+// Close button centre and radius in viewBox units, at the settled position (dropY 140).
 const CLOSE_X = 306;
 const CLOSE_Y = 152;
 const CLOSE_R = 24;
-const SCALE = WIDTH / VIEW_W;
+// The pet stands on top of the rope, which starts at the top of the SVG.
+const PET_SIZE = 96;
+const PET_TOP = -PET_SIZE + 6;
 const LINE_CHARS = 20;
 
-// Split the message into lines that fit the sign's parchment.
+// Split the message into lines that fit the sign's parchment (max 4).
 function toLines(text = '') {
   const words = String(text).split(/\s+/).filter(Boolean);
   const lines = [];
@@ -62,6 +69,7 @@ export default function Modal(props) {
 // Mounted each time the modal opens, so the drop-in always starts from the top.
 function HangingSign({ title, text, onClose }) {
   const { pet } = useContext(AppContext);
+  const { height: screenHeight } = useWindowDimensions();
   const [frameIndex, setFrameIndex] = useState(0);
   const frames = HANGING_MODAL_ANIMATIONS.dropIn;
   const frameCount = frames.length;
@@ -79,27 +87,48 @@ function HangingSign({ title, text, onClose }) {
   }, [frameCount]);
 
   const Frame = frames[frameIndex] ?? HANGING_MODAL_ANIMATIONS.idle[0];
+  // The overlay centres the sign, so the sign's top edge sits this far below the screen top.
+  const signTop = Math.max(0, (screenHeight - HEIGHT) / 2);
   const isSettled = frameIndex >= frameCount - 1;
+
+  // The close button is positioned from the same SVG coordinates, so it always lines up with the drawn ✕.
   const closeLeft = (CLOSE_X - CLOSE_R) * SCALE;
   const closeTop = (CLOSE_Y - CLOSE_R) * SCALE;
   const closeSize = CLOSE_R * 2 * SCALE;
 
   return (
     <View style={styles.stage}>
-      {!!title && <Text style={styles.titleText}>{title}</Text>}
-      <View style={styles.petWrap} pointerEvents="none">
-        <BuddySvgSprite pet={pet} anim="idle" size={110} />
+      <View style={styles.signBox}>
+        {/* Rope from the top of the screen down to the sign's top edge. The SVG rope
+            takes over from there and stretches as the sign drops in. */}
+        <Svg
+          pointerEvents="none"
+          width={WIDTH}
+          height={signTop}
+          viewBox={`0 0 ${VIEW_W} ${signTop / SCALE}`}
+          style={{ position: 'absolute', top: -signTop, left: 0 }}
+        >
+          <ModalRopeTop length={signTop / SCALE} x={180} />
+        </Svg>
+
+        <View style={styles.petWrap} pointerEvents="none">
+          <BuddySvgSprite pet={pet} anim="hang" size={PET_SIZE} />
+        </View>
+
+        {!!title && <Text style={styles.titleText}>{title}</Text>}
+
+        <Frame width={WIDTH} height={HEIGHT} lines={lines} />
+
+        {isSettled && (
+          <Pressable
+            onPress={onClose}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            style={[styles.closeHit, { left: closeLeft, top: closeTop, width: closeSize, height: closeSize }]}
+          />
+        )}
       </View>
-      <Frame width={WIDTH} height={HEIGHT} lines={lines} />
-      {isSettled && (
-        <Pressable
-          onPress={onClose}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          style={[styles.closeHit, { left: closeLeft, top: closeTop, width: closeSize, height: closeSize }]}
-        />
-      )}
     </View>
   );
 }
@@ -115,20 +144,31 @@ const styles = StyleSheet.create({
     width: WIDTH,
     alignItems: 'center',
   },
-  petWrap: {
+  // Everything (pet, title, sign, close button) is positioned relative to this box.
+  signBox: {
+    width: WIDTH,
+    height: HEIGHT,
     alignItems: 'center',
-    marginBottom: -20,
-    zIndex: 1,
+  },
+  petWrap: {
+    position: 'absolute',
+    top: PET_TOP,
+    alignSelf: 'center',
+    zIndex: 2,
   },
   titleText: {
-    fontSize: 21,
+    position: 'absolute',
+    top: -36,
+    fontSize: 20,
     fontWeight: '700',
-    color: PokemonColors.yellow,
+    fontFamily: PokemonTypography.eyebrow.fontFamily,
+    color: '#FFFFFF',
     textAlign: 'center',
-    marginBottom: 8,
+    width: WIDTH,
   },
   closeHit: {
     position: 'absolute',
     borderRadius: 999,
+    zIndex: 3,
   },
 });

@@ -3,6 +3,7 @@
 // `great` is a celebration: crouch (wind-up) -> jump with raised arm ->
 // land with a squash -> settle back into the happy pose.
 import Svg from 'react-native-svg';
+import { CapyHangIdleFrame, CapyHangSwingLeftFrame, CapyHangSwingRightFrame } from '../hanging-modal/pet-hang-frames';
 import { CAPY_VIEWBOX, CapyBody } from './capybara-body';
 
 function Frame({ size, children }) {
@@ -70,10 +71,12 @@ export function SettleFrame({ size }) {
 export const CAPY_ANIMATIONS = {
   idle: [IdleFrame],
   great: [CrouchFrame, JumpFrame, PeakFrame, LandFrame, SettleFrame],
+  hang: [CapyHangSwingLeftFrame, CapyHangIdleFrame, CapyHangSwingRightFrame, CapyHangIdleFrame],
 };
 
 // Frames per second for each animation.
 export const CAPY_FPS = {
   idle: 3,
   great: 8,
+  hang: 4,
 };

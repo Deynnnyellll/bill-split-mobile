@@ -3,6 +3,7 @@
 // `great` is a celebration: crouch (wind-up) -> jump with raised thumbs-up ->
 // land with a squash -> settle back into the happy pose.
 import Svg from 'react-native-svg';
+import { PikaHangIdleFrame, PikaHangSwingLeftFrame, PikaHangSwingRightFrame } from '../hanging-modal/pet-hang-frames';
 import { PIKA_VIEWBOX, PikaBody } from './pika-body';
 
 function Frame({ size, children }) {
@@ -70,10 +71,12 @@ export function SettleFrame({ size }) {
 export const PIKA_ANIMATIONS = {
   idle: [IdleFrame],
   great: [CrouchFrame, JumpFrame, PeakFrame, LandFrame, SettleFrame],
+  hang: [PikaHangSwingLeftFrame, PikaHangIdleFrame, PikaHangSwingRightFrame, PikaHangIdleFrame],
 };
 
 // Frames per second for each animation.
 export const PIKA_FPS = {
   idle: 3,
   great: 8,
+  hang: 4,
 };

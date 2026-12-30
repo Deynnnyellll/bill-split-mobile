@@ -2,6 +2,7 @@
 // The liquid-metal hex-nut buddy as an animation. Each export renders one full SVG frame.
 // `great` is a celebration: crouch (wind-up) -> jump -> peak -> land squash -> settle.
 import Svg from 'react-native-svg';
+import { MetalHangIdleFrame, MetalHangSwingLeftFrame, MetalHangSwingRightFrame } from '../hanging-modal/pet-hang-frames';
 import { MELTAN_VIEWBOX, MeltanBody } from './metal-body';
 
 function Frame({ size, children }) {
@@ -69,10 +70,12 @@ export function SettleFrame({ size }) {
 export const METAL_ANIMATIONS = {
   idle: [IdleFrame],
   great: [CrouchFrame, JumpFrame, PeakFrame, LandFrame, SettleFrame],
+  hang: [MetalHangSwingLeftFrame, MetalHangIdleFrame, MetalHangSwingRightFrame, MetalHangIdleFrame],
 };
 
 // Frames per second for each animation.
 export const METAL_FPS = {
   idle: 3,
   great: 8,
+  hang: 4,
 };

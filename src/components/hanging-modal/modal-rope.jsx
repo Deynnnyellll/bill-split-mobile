@@ -14,12 +14,7 @@ const LEAF_SHADE = '#5D9441';
 const FLOWER_PINK = '#F58DA8';
 const FLOWER_CENTER = '#FFE074';
 
-/**
- * @param {object} props
- * @param {number} [props.length=120] vertical distance from top edge (y=0) to the knot
- * @param {number} [props.x=180] horizontal center
- */
-export function ModalRope({ length = 120, x = 180 }) {
+function RopeShaft({ length, x }) {
   const segCount = Math.max(2, Math.ceil(length / 18));
   const segH = length / segCount;
 
@@ -55,6 +50,19 @@ export function ModalRope({ length = 120, x = 180 }) {
           </G>
         );
       })}
+    </G>
+  );
+}
+
+/**
+ * @param {object} props
+ * @param {number} [props.length=120] vertical distance from top edge (y=0) to the knot
+ * @param {number} [props.x=180] horizontal center
+ */
+export function ModalRope({ length = 120, x = 180 }) {
+  return (
+    <G>
+      <RopeShaft length={length} x={x} />
 
       {/* Brass hanging ring */}
       <Circle cx={x} cy={length + 20} r={19} fill="none" stroke={OUTLINE} strokeWidth={11} />
@@ -109,4 +117,10 @@ export function ModalRope({ length = 120, x = 180 }) {
       </G>
     </G>
   );
+}
+
+// Rope from the top of the screen down to the sign's knot, drawn with the same
+// SVG code. Use this for the part above the sign so the two rope pieces match.
+export function ModalRopeTop({ length = 120, x = 180 }) {
+  return <RopeShaft length={length} x={x} />;
 }
