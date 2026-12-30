@@ -4,8 +4,10 @@ import { useSoundEffect } from '@/hooks/use-sound-effect';
 import { encodeReceipt } from '@/utils/share-code';
 import { getShares } from '@/utils/split-ratio';
 import { saveReceiptImage } from '@/utils/save-receipt-image';
+import { findContactByName, getDefaultPayment } from '@/utils/contacts';
+import { getContacts } from '@/utils/contacts-storage';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, Modal, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import ArrowRight from './ui/arrow-right';
 
 import QRCode from 'react-native-qrcode-svg';
@@ -29,9 +31,16 @@ export default function ReceiptView({ items, members, total, assignments, itemFu
   const [isShare, setIsShare] = useState(false);
   const [busy, setBusy] = useState(null); // 'code' | 'download' | null
   const [expandedIds, setExpandedIds] = useState(() => new Set());
+  const [paymentIds, setPaymentIds] = useState(() => new Set());
+  const [contacts, setContacts] = useState([]);
   const [hasAssignedItems, setHasAssignedItems] = useState(false);
   const receiptRef = useRef(null);
   const playTap = useSoundEffect(Sounds.tap);
+
+  // Saved trainers are looked up live, so payment info added later still shows.
+  useEffect(() => {
+    getContacts().then(setContacts);
+  }, []);
 
   // ---- Bottom sheet animation ----
   const slide = useRef(new Animated.Value(0)).current; // 0 = hidden, 1 = shown
@@ -287,30 +296,68 @@ export default function ReceiptView({ items, members, total, assignments, itemFu
             );
           })}
 
-          {funders.map((f) => (
-            <Pressable onPress={() => toggleExpanded(f.id)} key={f.id}>
-              <View style={styles.totalOwedRow}>
-                <Text style={styles.totalOwedLabel}>Total owed to {f.name.toLowerCase()}</Text>
-                <View style={styles.priceRowContainer}>
-                  <Text style={styles.totalOwedAmount}>₱{(totalOwedByFunder[f.id] ?? 0).toFixed(0)}</Text>
-                  <View style={expandedIds.has(f.id) && styles.chevronOpen}>
-                    <ArrowRight width={14} height={14} strokeColor={PokemonColors.yellow} />
-                  </View>
-                </View>
-              </View>
-
-              {expandedIds.has(f.id) && (
-                <View style={[styles.itemList, styles.detailedSplit]}>
-                  {(f.assignedItems ?? []).map((item) => (
-                    <View key={item.id} style={styles.itemRow}>
-                      <Text style={styles.detailName}>{item.name}</Text>
-                      <Text style={styles.detailName}>₱{item.price.toFixed(0)}</Text>
+          {funders.map((f) => {
+            const contact = findContactByName(contacts, f.name);
+            const payments = contact?.payments ?? [];
+            const showPayments = paymentIds.has(f.id);
+            return (
+              <View key={f.id} style={styles.funderPayBlock}>
+                <Pressable onPress={() => toggleExpanded(f.id)}>
+                  <View style={styles.totalOwedRow}>
+                    <Text style={styles.totalOwedLabel}>Total owed to {f.name.toLowerCase()}</Text>
+                    <View style={styles.priceRowContainer}>
+                      <Text style={styles.totalOwedAmount}>₱{(totalOwedByFunder[f.id] ?? 0).toFixed(0)}</Text>
+                      <View style={expandedIds.has(f.id) && styles.chevronOpen}>
+                        <ArrowRight width={14} height={14} strokeColor={PokemonColors.yellow} />
+                      </View>
                     </View>
-                  ))}
-                </View>
-              )}
-            </Pressable>
-          ))}
+                  </View>
+
+                  {expandedIds.has(f.id) && (
+                    <View style={[styles.itemList, styles.detailedSplit]}>
+                      {(f.assignedItems ?? []).map((item) => (
+                        <View key={item.id} style={styles.itemRow}>
+                          <Text style={styles.detailName}>{item.name}</Text>
+                          <Text style={styles.detailName}>₱{item.price.toFixed(0)}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+                </Pressable>
+
+                {payments.length > 0 && (
+                  <Pressable
+                    onPress={() => {
+                      setPaymentIds((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(f.id)) next.delete(f.id);
+                        else next.add(f.id);
+                        return next;
+                      });
+                      playTap();
+                    }}
+                    style={styles.payToggle}
+                  >
+                    <Text style={styles.payToggleText}>
+                      {showPayments ? 'Hide payment options' : `Pay ${f.name} · ${payments.length} option${payments.length !== 1 ? 's' : ''}`}
+                    </Text>
+                  </Pressable>
+                )}
+
+                {showPayments && payments.map((p) => (
+                  <View key={p.id} style={styles.payCard}>
+                    <View style={styles.payTop}>
+                      <Text style={styles.payProvider}>{p.provider}</Text>
+                      {getDefaultPayment(contact)?.id === p.id && <Text style={styles.payDefault}>DEFAULT</Text>}
+                    </View>
+                    {!!p.accountName && <Text style={styles.payName}>{p.accountName}</Text>}
+                    {!!p.accountNumber && <Text style={styles.payNumber}>{p.accountNumber}</Text>}
+                    {!!p.qrUri && <Image source={{ uri: p.qrUri }} style={styles.payQr} resizeMode="contain" />}
+                  </View>
+                ))}
+              </View>
+            );
+          })}
         </View>
       </View>
 
@@ -552,6 +599,28 @@ const styles = StyleSheet.create({
   chevronOpen: {
     transform: [{ rotate: '90deg' }],
   },
+  funderPayBlock: { gap: 8 },
+  payToggle: {
+    alignSelf: 'flex-start',
+    borderWidth: 2,
+    borderColor: PokemonColors.yellow,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  payToggleText: { fontSize: 12, fontWeight: '700', color: PokemonColors.yellow },
+  payCard: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 12,
+    padding: 12,
+    gap: 4,
+  },
+  payTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  payProvider: { fontSize: 12, fontWeight: '800', color: '#A9D9A0' },
+  payDefault: { fontSize: 10, fontWeight: '800', color: '#F5A3A0', letterSpacing: 0.5 },
+  payName: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
+  payNumber: { fontSize: 13, color: 'rgba(255,255,255,0.85)' },
+  payQr: { width: 160, height: 160, alignSelf: 'center', marginTop: 6, backgroundColor: '#FFFFFF', borderRadius: 8 },
   // ---- Action buttons ----
   actions: { gap: 10 },
   primaryBtn: {

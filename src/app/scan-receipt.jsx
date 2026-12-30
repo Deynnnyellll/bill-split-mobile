@@ -29,6 +29,8 @@ export default function ScanReceiptScreen() {
     try {
       const lines = await recognizeReceiptText(uri);
       const parsed = parseReceiptLines(lines);
+      console.log('OCR raw lines:', lines);
+      console.log('Parser output:', parsed);
       setRows(
         parsed.map((item, idx) => ({
           key: `${Date.now()}-${idx}`,

@@ -1,4 +1,5 @@
 import LZString from 'lz-string';
+import { getShares } from './split-ratio';
 
 // Compact share format (v2). Short keys and index-based references keep the
 // QR code small. Old payloads (plain JSON with items/members) still decode.
@@ -65,7 +66,22 @@ export function fromCompact(data) {
       splitRatios[`i${idx}`] = { mode: 'percent', percents };
     }
   });
-  return { items, members, total: data.t, assignments, itemFunders, splitRatios };
+  // ReceiptView's per-trainer breakdown reads member.assignedItems and
+  // member.totalOwed, which the live split screen writes. Rebuild them here.
+  const withShares = members.map((member) => {
+    let totalOwed = 0;
+    const assignedItems = [];
+    items.forEach((item) => {
+      const sharers = assignments[item.id] ?? [];
+      if (!sharers.includes(member.id)) return;
+      const share = getShares(item, sharers, splitRatios[item.id])[member.id] ?? 0;
+      totalOwed += share;
+      assignedItems.push({ id: item.id, name: item.name, price: share });
+    });
+    return { ...member, totalOwed, assignedItems };
+  });
+
+  return { items, members: withShares, total: data.t, assignments, itemFunders, splitRatios };
 }
 
 export function encodeReceipt(receipt) {

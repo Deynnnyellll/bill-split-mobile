@@ -1,5 +1,4 @@
 import useTyper from '@/hooks/useTyper';
-import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,7 +12,13 @@ import { Sounds } from '@/constants/sounds';
 import { AppContext } from '@/context/context';
 import { useSoundEffect } from '@/hooks/use-sound-effect';
 import { getPet } from '@/utils/save-pet';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { getContacts } from '@/utils/contacts-storage';
+import { notify } from '@/utils/notify';
+import { getSplitHistory } from '@/utils/split-history';
+import { countPendingSplits } from '@/utils/split-status';
+import { hasSeenWhatsNew } from '@/utils/whats-new';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 export default function HomeScreen() {
   // this is for useTyper
@@ -32,8 +37,39 @@ export default function HomeScreen() {
   } = useContext(AppContext);
   const playTap = useSoundEffect(Sounds.tap);
   const [isCompleteModal, setIsCompleteModal] = useState(() => splitCompleted);
+  const [contactCount, setContactCount] = useState(0);
 
   const router = useRouter();
+
+  // Refresh the badge each time Home is shown, so new trainers are counted.
+  useFocusEffect(
+    useCallback(() => {
+      getContacts().then((list) => setContactCount(list.length));
+    }, [])
+  );
+
+  // Show the one-time "What's new" screen on the first open after an update.
+  useEffect(() => {
+    hasSeenWhatsNew().then((seen) => {
+      if (!seen) router.push('/whats-new');
+    });
+  }, [router]);
+
+  // Once per app open, tell the user how many splits are still pending.
+  const pendingChecked = useRef(false);
+  useEffect(() => {
+    if (pendingChecked.current) return;
+    pendingChecked.current = true;
+    getSplitHistory().then((all) => {
+      const pending = countPendingSplits(all);
+      if (pending > 0) {
+        notify(
+          'Pending splits',
+          `You have ${pending} split${pending !== 1 ? 's' : ''} not yet marked as done.`
+        );
+      }
+    });
+  }, []);
 
   // call the custom hook
   const typedDialogText = useTyper(DIALOG_TEXT, TYPE_SPEED_MS);
@@ -90,19 +126,40 @@ export default function HomeScreen() {
             title="Split the bill"
           />
 
-          <Pressable
-            onPress={() => {
-              router.push('/history');
-              playTap();
-            }}
-            style={({ pressed }) => [styles.historyButton, pressed && styles.pressed]}
-          >
-            <View style={styles.historyIcon}>
-              <View style={styles.clockHand} />
-              <View style={styles.clockHandShort} />
-            </View>
-            <Text style={styles.historyLabel}>HISTORY</Text>
-          </Pressable>
+          <View style={styles.headerButtons}>
+            <Pressable
+              onPress={() => {
+                router.push('/contacts');
+                playTap();
+              }}
+              style={({ pressed }) => [styles.contactsButton, pressed && styles.pressed]}
+            >
+              <View style={styles.historyIcon}>
+                <View style={styles.personHead} />
+                <View style={styles.personBody} />
+              </View>
+              {contactCount > 0 && (
+                <View style={styles.contactBadge}>
+                  <Text style={styles.contactBadgeCount}>{contactCount}</Text>
+                </View>
+              )}
+              <Text style={styles.historyLabel}>CONTACTS</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                router.push('/history');
+                playTap();
+              }}
+              style={({ pressed }) => [styles.historyButton, pressed && styles.pressed]}
+            >
+              <View style={styles.historyIcon}>
+                <View style={styles.clockHand} />
+                <View style={styles.clockHandShort} />
+              </View>
+              <Text style={styles.historyLabel}>HISTORY</Text>
+            </Pressable>
+          </View>
         </View>
 
         <View style={styles.dialogBox}>
@@ -173,10 +230,55 @@ const styles = StyleSheet.create({
   headerWrap: {
     position: 'relative',
   },
-  historyButton: {
+  headerButtons: {
     position: 'absolute',
     top: 40,
     right: 20,
+    flexDirection: 'row',
+    gap: 16,
+  },
+  contactsButton: {
+    alignItems: 'center',
+    gap: 3,
+  },
+  personHead: {
+    position: 'absolute',
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderColor: YELLOW,
+    top: 5,
+  },
+  personBody: {
+    position: 'absolute',
+    width: 14,
+    height: 7,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
+    borderWidth: 1.5,
+    borderBottomWidth: 0,
+    borderColor: YELLOW,
+    top: 16,
+  },
+  contactBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    backgroundColor: '#C1524C',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  contactBadgeCount: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  historyButton: {
     alignItems: 'center',
     gap: 3,
   },

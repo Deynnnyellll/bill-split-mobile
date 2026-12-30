@@ -32,10 +32,32 @@ This project uses [file-based routing](https://docs.expo.dev/router/introduction
 - Platform-specific behavior uses Expo/Metro's extension resolution (e.g. `app-tabs.tsx` vs `app-tabs.web.tsx`).
 - Path alias `@/*` maps to `src/*`, and `@/assets/*` maps to `assets/`.
 
+## Testing
+
+Unit tests live in `src/tests/` and use Node's built-in test runner (`node:test`), so no extra dependencies are needed.
+
+```bash
+npm test
+```
+
+| File | Covers |
+| --- | --- |
+| `parse-receipt-lines.test.mjs` | OCR text lines to item rows (`src/utils/parse-receipt-lines.jsx`) |
+| `split-ratio.test.mjs` | Equal and percent splits, shares, validation (`src/utils/split-ratio.jsx`) |
+| `share-code.test.mjs` | Share code encode/decode round trip (`src/utils/share-code.jsx`) |
+
+`load-util.mjs` is a helper, not a test. It copies a `.jsx` util to `node_modules/.cache/test-modules/` so Node can import it. Add a new test by creating `src/tests/<name>.test.mjs` and calling `loadUtil('<name>')`.
+
+Not yet covered: the AsyncStorage utils (`split-draft`, `split-history`, `save-pet`), the screens in `src/app`, and the OCR engine. Testing screens would need a UI test setup such as `jest-expo`.
+
+## Receipt scanning
+
+The scan screen (`src/app/scan-receipt.jsx`) runs OCR in the browser with [tesseract.js](https://github.com/naptha/tesseract.js) v7. The engine files are served from `public/tesseract/`. The parser then turns the OCR lines into suggested items, which the user reviews before saving. Sample receipts are in `src/ocr datasets/`.
+
 ## Other setup steps
 
 - To set up ESLint for linting, run `npm run lint` (`expo lint`), or follow the guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/).
-- If you'd like to set up unit testing, follow the guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/) — there is no configured test runner in this repo yet.
+- Unit tests run with `npm test` (see [Testing](#testing)).
 - Learn more about the TypeScript setup in this template in the guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/).
 
 ## Learn more

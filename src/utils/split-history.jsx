@@ -46,6 +46,7 @@ export async function saveSplitToHistory({ items, members, total, assignments, i
       itemFunders: itemFunders ?? {},
       splitRatios: splitRatios ?? {},
       funderIds,
+      status: 'pending',
     };
 
     const next = [record, ...existing];
@@ -53,6 +54,22 @@ export async function saveSplitToHistory({ items, members, total, assignments, i
     return record;
   } catch (err) {
     console.warn('Failed to save split to history:', err);
+    return null;
+  }
+}
+
+/**
+ * Marks a saved split as done (e.g. the funder has been paid).
+ * @param {string} id
+ */
+export async function markSplitDone(id) {
+  try {
+    const existing = await getSplitHistory();
+    const next = existing.map((split) => (split.id === id ? { ...split, status: 'done' } : split));
+    await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+    return next.find((split) => split.id === id) ?? null;
+  } catch (err) {
+    console.warn('Failed to mark split as done:', err);
     return null;
   }
 }

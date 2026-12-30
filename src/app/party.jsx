@@ -1,7 +1,7 @@
 import { AppContext } from '@/context/context';
 import useTyper from '@/hooks/useTyper';
 import { useRouter } from 'expo-router';
-import { useContext, useState } from 'react';
+import { useContext, useState, useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -14,6 +14,7 @@ import { PokemonColors } from '@/constants/app-theme';
 import { Sounds } from '@/constants/sounds';
 import { useSoundEffect } from '@/hooks/use-sound-effect';
 import { saveDraft } from '@/utils/split-draft';
+import { getContacts } from '@/utils/contacts-storage';
 
 const MEMBER_TYPES = [
   { label: 'Grass', bg: '#B7E4B0', border: '#4C9A4C', text: '#2F6B2F' },
@@ -28,8 +29,25 @@ export default function PartyScreen() {
   const { members, setMembers, pet } = useContext(AppContext);
   const [isModal, setIsModal] = useState(false);
   const [isDuplicateModal, setIsDuplicateModal] = useState(false);
+  const [contacts, setContacts] = useState([]);
   const playTap = useSoundEffect(Sounds.tap);
   const playConfirm = useSoundEffect(Sounds.confirm);
+
+  useEffect(() => {
+    getContacts().then(setContacts);
+  }, []);
+
+  // Adds a saved trainer (or Myself) as a party member, unless already added.
+  const addFromContact = (contact) => {
+    if (members.some((m) => m.name === contact.name)) {
+      setIsDuplicateModal(true);
+      playConfirm();
+      return;
+    }
+    const type = MEMBER_TYPES[members.length % MEMBER_TYPES.length];
+    setMembers((prev) => [...prev, { id: `${Date.now()}-${prev.length}`, name: contact.name, type }]);
+    playTap();
+  };
 
   const DIALOG_TEXT = "Who's in the party? Everyone gets a type colour.";
   const TYPE_SPEED_MS = 30;
@@ -91,6 +109,24 @@ export default function PartyScreen() {
 
         <ScrollView style={{backgroundColor: "#FFF"}}>
           <View style={styles.content}>
+            {contacts.length > 0 && (
+              <View style={styles.pickerBlock}>
+                <Text style={styles.metaText}>PICK FROM CONTACTS</Text>
+                <View style={styles.chipRow}>
+                  {contacts.map((contact) => {
+                    const isSelf = !!contact.isSelf;
+                    return (
+                      <Pressable
+                        key={contact.id}
+                        onPress={() => addFromContact(contact)}
+                        style={({ pressed }) => [styles.chip, isSelf && styles.chipSelf, pressed && styles.pressed]}>
+                        <Text style={styles.chipText}>{isSelf ? `Myself (${contact.name})` : contact.name}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
             <View style={styles.inputRow}>
               <TextInput
                 style={styles.input}
@@ -295,5 +331,29 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.8,
+  },
+  pickerBlock: {
+    gap: 8,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chip: {
+    borderWidth: 2,
+    borderColor: PokemonColors.border,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: '#FFFFFF',
+  },
+  chipSelf: {
+    backgroundColor: PokemonColors.yellow,
+  },
+  chipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: PokemonColors.bodyText,
   },
 });

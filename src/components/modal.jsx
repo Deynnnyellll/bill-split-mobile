@@ -1,61 +1,43 @@
 import { AppContext } from '@/context/context';
-import { useContext, useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  Image,
-  Pressable,
-  Modal as RNModal,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { useContext, useEffect, useState } from 'react';
+import { Modal as RNModal, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import Panda from "@/assets/images/pets/panda.png";
+import BuddySvgSprite from '@/components/buddy-svg-sprite';
 import { PokemonColors } from '@/constants/app-theme';
 import { Sounds } from '@/constants/sounds';
-import { getFrames } from '@/constants/sprites';
 import { useSoundEffect } from '@/hooks/use-sound-effect';
+import { HANGING_MODAL_ANIMATIONS, HANGING_MODAL_FPS } from '@/components/hanging-modal/modal-frames';
+
+const WIDTH = 300;
+const HEIGHT = 350;
+// Close button centre and radius in the SVG viewBox (360 x 420), idle position.
+const VIEW_W = 360;
+const CLOSE_X = 306;
+const CLOSE_Y = 152;
+const CLOSE_R = 24;
+const SCALE = WIDTH / VIEW_W;
+const LINE_CHARS = 20;
+
+// Split the message into lines that fit the sign's parchment.
+function toLines(text = '') {
+  const words = String(text).split(/\s+/).filter(Boolean);
+  const lines = [];
+  let current = '';
+  words.forEach((word) => {
+    const next = current ? `${current} ${word}` : word;
+    if (next.length > LINE_CHARS && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = next;
+    }
+  });
+  if (current) lines.push(current);
+  return lines.slice(0, 4);
+}
 
 export default function Modal(props) {
   const playTap = useSoundEffect(Sounds.tap);
-
-  const fallAnim = useRef(new Animated.Value(-260)).current; // vertical drop-in
-  const swingAnim = useRef(new Animated.Value(0)).current;   // pendulum tilt, in degrees
-  const [groupHeight, setGroupHeight] = useState(0);
-  const { pet } = useContext(AppContext);
-  const petSrc = getFrames(pet, "idle");
-
-  useEffect(() => {
-    if (!props.isModal) return;
-
-    fallAnim.setValue(-260);
-    swingAnim.setValue(0);
-
-    Animated.timing(fallAnim, {
-      toValue: 0,
-      duration: 480,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start(() => {
-      // Give it a starting tilt as if momentum from the fall carried it sideways,
-      // then let a low-friction spring decay that into a settled, subtle sway.
-      swingAnim.setValue(9);
-      Animated.spring(swingAnim, {
-        toValue: 0,
-        friction: 3.2,
-        tension: 40,
-        useNativeDriver: true,
-      }).start();
-    });
-  }, [props.isModal]);
-
-  // Hinges the swing at the top of the group (where the rope is)
-  const pivotShift = groupHeight / 2;
-  const rotate = swingAnim.interpolate({
-    inputRange: [-15, 15],
-    outputRange: ['-15deg', '15deg'],
-  });
 
   const handleClose = () => {
     props.closeModal();
@@ -66,129 +48,87 @@ export default function Modal(props) {
     <RNModal
       visible={!!props.isModal}
       transparent
-      animationType="none" // our own drop + swing handles the animation
+      animationType="none"
       statusBarTranslucent
-      onRequestClose={handleClose} // Android back button
+      onRequestClose={handleClose}
     >
       <View style={styles.overlay}>
-        <Animated.View style={[styles.stage, { transform: [{ translateY: fallAnim }] }]}>
-          <View
-            style={styles.stage}
-            onLayout={(e) => setGroupHeight(e.nativeEvent.layout.height)}
-          >
-            <Animated.View
-              style={[
-                styles.stage,
-                {
-                  transform: [
-                    { translateY: -pivotShift },
-                    { rotate },
-                    { translateY: pivotShift },
-                  ],
-                },
-              ]}
-            >
-              <View style={styles.illustrationWrap} pointerEvents="none">
-                <Image source={petSrc[0] ? petSrc[0] : Panda} style={{width: 120, height: 120}} />
-              </View>
-
-              <View style={styles.tag}>
-                <View style={styles.holeDot} />
-
-                <Pressable
-                  style={({ pressed }) => [styles.closeIcon, pressed && styles.pressed]}
-                  onPress={handleClose}
-                  hitSlop={10}
-                >
-                  <Text style={styles.closeIconText}>✕</Text>
-                </Pressable>
-
-                {!!props.title && <Text style={styles.titleText}>{props.title}</Text>}
-
-                <Text style={styles.dialogText}>{props.text}</Text>
-              </View>
-            </Animated.View>
-          </View>
-        </Animated.View>
+        {props.isModal && <HangingSign title={props.title} text={props.text} onClose={handleClose} />}
       </View>
     </RNModal>
   );
 }
 
+// Mounted each time the modal opens, so the drop-in always starts from the top.
+function HangingSign({ title, text, onClose }) {
+  const { pet } = useContext(AppContext);
+  const [frameIndex, setFrameIndex] = useState(0);
+  const frames = HANGING_MODAL_ANIMATIONS.dropIn;
+  const frameCount = frames.length;
+  const lines = toLines(text);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setFrameIndex((cur) => {
+        if (cur + 1 < frameCount) return cur + 1;
+        clearInterval(id);
+        return cur;
+      });
+    }, 1000 / HANGING_MODAL_FPS.dropIn);
+    return () => clearInterval(id);
+  }, [frameCount]);
+
+  const Frame = frames[frameIndex] ?? HANGING_MODAL_ANIMATIONS.idle[0];
+  const isSettled = frameIndex >= frameCount - 1;
+  const closeLeft = (CLOSE_X - CLOSE_R) * SCALE;
+  const closeTop = (CLOSE_Y - CLOSE_R) * SCALE;
+  const closeSize = CLOSE_R * 2 * SCALE;
+
+  return (
+    <View style={styles.stage}>
+      {!!title && <Text style={styles.titleText}>{title}</Text>}
+      <View style={styles.petWrap} pointerEvents="none">
+        <BuddySvgSprite pet={pet} anim="idle" size={110} />
+      </View>
+      <Frame width={WIDTH} height={HEIGHT} lines={lines} />
+      {isSettled && (
+        <Pressable
+          onPress={onClose}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          style={[styles.closeHit, { left: closeLeft, top: closeTop, width: closeSize, height: closeSize }]}
+        />
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   overlay: {
-    flex: 1, // RNModal is already full-screen, so this fills the whole screen
+    flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.3)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   stage: {
-    // Full-width wrappers so the tag's % width is measured against the screen
-    width: '100%',
+    width: WIDTH,
     alignItems: 'center',
   },
-  illustrationWrap: {
+  petWrap: {
     alignItems: 'center',
-    marginBottom: -36, // overlaps the tag's top edge so the rope reads as threading in
-  },
-  tag: {
-    backgroundColor: PokemonColors.cream,
-    width: '85%',
-    maxWidth: 300,
-    minHeight: 200,
-    borderWidth: 2,
-    borderColor: PokemonColors.border,
-    borderBottomWidth: 7,
-    borderBottomColor: PokemonColors.border,
-    borderRadius: 20,
-    padding: 24,
-    paddingTop: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 14,
-  },
-  holeDot: {
-    position: 'absolute',
-    top: -10,
-    alignSelf: 'center',
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: PokemonColors.contentBackground,
-    borderWidth: 3,
-    borderColor: PokemonColors.border,
-  },
-  closeIcon: {
-    position: 'absolute',
-    top: 14,
-    right: 14,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 2,
-    borderColor: PokemonColors.border,
-    backgroundColor: PokemonColors.yellow,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeIconText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: PokemonColors.bodyText,
+    marginBottom: -20,
+    zIndex: 1,
   },
   titleText: {
     fontSize: 21,
     fontWeight: '700',
-    color: PokemonColors.bodyText,
+    color: PokemonColors.yellow,
     textAlign: 'center',
+    marginBottom: 8,
   },
-  dialogText: {
-    color: PokemonColors.bodyText,
-    fontSize: 20,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  pressed: {
-    opacity: 0.8,
+  closeHit: {
+    position: 'absolute',
+    borderRadius: 999,
   },
 });

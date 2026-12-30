@@ -2,7 +2,8 @@ import { EditIcon } from '@/components/ui/edit';
 import { PokemonColors } from '@/constants/app-theme';
 import { Sounds } from '@/constants/sounds';
 import { AppContext } from '@/context/context';
-import { deleteSplitFromHistory, getSplitHistory } from '@/utils/split-history';
+import { deleteSplitFromHistory, getSplitHistory, markSplitDone } from '@/utils/split-history';
+import { getSplitStatus, SPLIT_STATUS } from '@/utils/split-status';
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { useContext, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -44,6 +45,13 @@ export default function HistoryRecordScreen() {
     await deleteSplitFromHistory(id)
     setConfirmEdit(false);
   }
+
+  const handleMarkDone = async () => {
+    if (!record) return;
+    const updated = await markSplitDone(record.id);
+    if (updated) setRecord(updated);
+    playTap();
+  };
 
   const handleEdit = () => {
     if(!record) return;
@@ -113,6 +121,17 @@ export default function HistoryRecordScreen() {
               <Pressable style={styles.editContainer} onPress={() => setConfirmEdit(true)}>
                 <EditIcon width={20} height={20} />
               </Pressable>
+
+              {getSplitStatus(record) === SPLIT_STATUS.DONE ? (
+                <Text style={styles.doneText}>✓ Settled</Text>
+              ) : (
+                <Pressable
+                  onPress={handleMarkDone}
+                  style={({ pressed }) => [styles.doneButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.doneButtonText}>Mark as done</Text>
+                </Pressable>
+              )}
             </ScrollView>
 
             <Pressable
@@ -226,6 +245,29 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
     color: PokemonColors.bodyText,
+  },
+  doneButton: {
+    marginHorizontal: 20,
+    marginTop: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 2.5,
+    borderColor: PokemonColors.border,
+    backgroundColor: '#4C9A4C',
+    alignItems: 'center',
+  },
+  doneButtonText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  doneText: {
+    marginHorizontal: 20,
+    marginTop: 16,
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#4C9A4C',
+    textAlign: 'center',
   },
   downloadBanner: {
     backgroundColor: PokemonColors.navy,

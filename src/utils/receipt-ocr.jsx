@@ -38,6 +38,10 @@ function getWebOcr() {
           langPath: '/tesseract/lang',
           gzip: true,
           cacheMethod: 'write',
+          // Load the worker directly from /tesseract/ instead of wrapping it in a
+          // blob: URL. Blob workers have no usable base URL, so the WASM core can't
+          // resolve its own files ("Invalid URL" on XMLHttpRequest.open).
+          workerBlobURL: false,
         });
       })
       .catch((err) => {
